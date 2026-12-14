@@ -20,3 +20,7 @@ To try it online, enable GitHub Pages for this repository (Settings â†’ Pages â†
 ## File format
 
 Designs are saved as JSON with `"format": "kumiko-designer"`. Each cell stores its pattern (`p`) and, when set, its wood (`w`), strip width in mm (`t`) and rotation step (`a`).
+
+---
+
+*Built with the help of Claude (Anthropic)*
