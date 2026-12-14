@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumiko Designer</title>
+<style>
+:root{--bg:#1f1c19;--panel:#f5f0e6;--ink:#2b2520;--muted:#7b7164;--line:#ddd2bf;--accent:#a4452c;--card:#fffaf0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 370px;height:100vh;height:100dvh}
+.stage{display:flex;flex-direction:column;min-height:0;min-width:0}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#2c2723;color:#eee}
+.toolbar .title{font-weight:600;letter-spacing:.04em;margin-right:6px}
+.toolbar .sp{flex:1}
+.canvas{flex:1;min-height:0;padding:10px;display:flex}
+#svg{width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+.hit{fill:rgba(0,0,0,0.001)}
+.hit:hover{fill:rgba(255,255,255,.28);stroke:#d6452c;stroke-width:1.2}
+.side{background:var(--panel);overflow:auto;border-left:1px solid #000;min-height:0}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:11px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--muted)}
+details[open]>summary::after{content:"–"}
+summary::-webkit-details-marker{display:none}
+.sec{padding:2px 14px 14px;display:grid;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>label{flex:1;min-width:110px;display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.row.tight>label{min-width:70px}
+input[type=number],input[type=text],select,textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid #cfc3ab;border-radius:6px;padding:6px 8px}
+textarea{min-height:90px;font:12px ui-monospace,Menlo,monospace}
+input[type=color]{width:36px;height:30px;padding:0;border:1px solid #cfc3ab;border-radius:6px;background:#fff}
+button,.btn{font:inherit;cursor:pointer;border:1px solid #cfc3ab;background:#fff;color:var(--ink);border-radius:7px;padding:6px 10px}
+button:hover,.btn:hover{background:#f3e9d4}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.toolbar button{background:#3a342f;color:#eee;border-color:#4a433c}
+.toolbar button:hover{background:#4a433c}
+.toolbar button.on{background:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+.seg{display:flex}.seg button{border-radius:0;flex:1}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}
+.pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
+.pat{padding:3px;border:2px solid transparent;border-radius:8px;background:var(--card);line-height:0}
+.pat.on{border-color:var(--accent)}
+.pat svg{width:100%;height:auto}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px}
+.chk input{margin:0}
+.hint{font-size:12px;color:var(--muted)}
+.wrow{display:flex;gap:6px;align-items:center}
+.wrow input[type=text]{flex:1}
+.mat{display:flex;gap:8px;align-items:center;font-size:13px}
+.mat i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.3);flex:none}
+.mat span{flex:1}
+.mat b{font-weight:600;white-space:nowrap}
+.file{position:relative;overflow:hidden;display:inline-block}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2c2723;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.show{opacity:1}
+#drop{position:fixed;inset:0;background:rgba(164,69,44,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;z-index:10}
+@media(max-width:860px){
+ .app{grid-template-columns:1fr;grid-template-rows:52% 48%}
+ .side{border-left:0;border-top:1px solid #000}
+ .toolbar .title{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="stage">
+  <div class="toolbar">
+   <span class="title">KUMIKO</span>
+   <button id="tPaint" class="on" title="Paint patterns">Paint</button>
+   <button id="tErase" title="Clear a cell">Erase</button>
+   <button id="tPick" title="Copy a cell's pattern into the brush">Pick</button>
+   <button id="tRot" title="Click a cell to rotate its pattern">Rotate</button>
+   <span class="sp"></span>
+   <button id="mH" title="Mirror left-right">⇋ H</button>
+   <button id="mV" title="Mirror top-bottom">⇅ V</button>
+   <button id="undo" title="Undo (Ctrl+Z)">↶</button>
+   <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+  </div>
+  <div class="canvas"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+ </div>
+
+ <div class="side">
+  <details open><summary>Panel</summary><div class="sec">
+   <label class="hint" style="display:grid;gap:2px">Name<input type="text" id="name"></label>
+   <div class="seg"><button id="latSq">Square 90°</button><button id="latTri">Triangle 60°</button></div>
+   <span class="chk" id="rotRow"><input type="checkbox" id="rot"><label for="rot">Rotated 30° (triangle edges vertical)</label></span>
+   <div class="row tight">
+    <label><span id="lblCols">Cells across</span><input type="number" id="cols" min="1" max="40"></label>
+    <label><span id="lblRows">Cells down</span><input type="number" id="rows" min="1" max="60"></label>
+   </div>
+   <div class="row tight">
+    <label>Cell size (mm)<input type="number" id="cell" min="15" max="300"></label>
+    <label>Frame width (mm)<input type="number" id="fw" min="0" max="120"></label>
+   </div>
+   <div class="hint" id="size"></div>
+   <div class="row"><label>Start from a preset<select id="preset"></select></label></div>
+  </div></details>
+
+  <details open><summary>Patterns</summary><div class="sec">
+   <div class="hint" id="patName"></div>
+   <div class="pats" id="pats"></div>
+   <div class="row tight">
+    <label>Brush wood<select id="bWood"></select></label>
+    <label>Brush strip width<select id="bWidth"></select></label>
+   </div>
+   <div class="row tight"><label>Brush rotation<select id="bAngle"></select></label></div>
+   <div class="row">
+    <span class="chk"><input type="checkbox" id="useP" checked><label for="useP">pattern</label></span>
+    <span class="chk"><input type="checkbox" id="useW"><label for="useW">wood</label></span>
+    <span class="chk"><input type="checkbox" id="useT"><label for="useT">width</label></span>
+    <span class="chk"><input type="checkbox" id="useA"><label for="useA">rotation</label></span>
+   </div>
+   <div class="row">
+    <button id="fillAll">Fill all</button>
+    <button id="checker">Checker with:</button>
+    <select id="partner" style="flex:1"></select>
+   </div>
+   <div class="hint">Drag across cells to paint. Brush options only apply where ticked. Checker alternates your brush with the partner pattern (up/down triangles on a 60° lattice).</div>
+  </div></details>
+
+  <details><summary>Woods &amp; finish</summary><div class="sec">
+   <div class="row tight">
+    <label>Frame wood<select id="frameWood"></select></label>
+    <label>Lattice wood<select id="gridWood"></select></label>
+   </div>
+   <div class="row tight">
+    <label>Lattice width (mm)<input type="number" id="gridW" min="1" max="40" step="0.5"></label>
+    <label>Default strip width (mm)<input type="number" id="stripW" min="0.5" max="30" step="0.5"></label>
+   </div>
+   <div class="row"><label>Default strip wood<select id="stripWood"></select></label></div>
+   <div class="hint">Wood palette — pick any colour to stain/dye it:</div>
+   <div id="woods" class="sec" style="padding:0;gap:6px"></div>
+   <button id="addWood">+ Add wood</button>
+   <div class="row tight">
+    <label>Backing<select id="bg">
+      <option value="washi">Washi paper (shoji)</option><option value="glow">Back-lit glow</option><option value="dark">Dark</option><option value="none">None</option></select></label>
+   </div>
+   <div class="row">
+    <span class="chk"><input type="checkbox" id="grain"><label for="grain">wood grain</label></span>
+    <span class="chk"><input type="checkbox" id="dims"><label for="dims">dimensions</label></span>
+   </div>
+  </div></details>
+
+  <details open><summary>Save &amp; load</summary><div class="sec">
+   <div class="row">
+    <button id="dlJson">Export .json</button>
+    <label class="btn file">Import…<input type="file" id="file" accept=".json,.kumiko,application/json"></label>
+    <button id="cpJson">Copy JSON</button>
+   </div>
+   <div class="row"><button id="dlSvg">Export SVG</button><button id="dlPng">Export PNG</button></div>
+   <textarea id="io" placeholder="Paste exported JSON here, then press Load from text. Copy JSON also fills this box."></textarea>
+   <div class="row"><button id="loadTxt">Load from text</button><button id="reset">New blank panel</button></div>
+   <div class="hint">You can also drag a .json file onto the page. Your work is autosaved in this browser when storage is available — export to keep a copy.</div>
+  </div></details>
+
+  <details><summary>Materials</summary><div class="sec">
+   <div id="mats" style="display:grid;gap:6px"></div>
+   <div class="hint">Visible-face lengths along strip centre-lines. No joint depth or waste allowance.</div>
+  </div></details>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="drop">Drop a Kumiko .json file to load it</div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const f2=n=>Math.round(n*100)/100;
+const SQRT3_2=Math.sqrt(3)/2;
+
+/* ---------- pattern libraries ---------- */
+// Square patterns: segments in unit-cell coordinates [x1,y1,x2,y2]
+const CR=[[.5,0,.5,1],[0,.5,1,.5]];
+const XX=[[0,0,1,1],[1,0,0,1]];
+const DI=[[.5,0,1,.5],[1,.5,.5,1],[.5,1,0,.5],[0,.5,.5,0]];
+const ND=[[.5,.25,.75,.5],[.75,.5,.5,.75],[.5,.75,.25,.5],[.25,.5,.5,.25]];
+const OC=[[1/3,0,0,1/3],[2/3,0,1,1/3],[1,2/3,2/3,1],[1/3,1,0,2/3]];
+const G3=[[1/3,0,1/3,1],[2/3,0,2/3,1],[0,1/3,1,1/3],[0,2/3,1,2/3]];
+const G4=[.25,.5,.75].flatMap(t=>[[t,0,t,1],[0,t,1,t]]);
+const RAYS=[[0,0,1,.5],[0,0,.5,1],[1,0,0,.5],[1,0,.5,1],[0,1,1,.5],[0,1,.5,0],[1,1,0,.5],[1,1,.5,0]];
+const SQ={
+ none:{n:'Empty',s:[]},
+ cross:{n:'Cross (4 panes)',s:CR},
+ x:{n:'X / diagonals',s:XX},
+ star:{n:'Star (cross + X)',s:[...CR,...XX]},
+ diamond:{n:'Diamond',s:DI},
+ diacross:{n:'Diamond + cross',s:[...DI,...CR]},
+ diax:{n:'Diamond + X',s:[...DI,...XX]},
+ hemp:{n:'Hemp star (asanoha-style)',s:[...DI,...CR,...XX]},
+ nested:{n:'Nested diamonds',s:[...DI,...ND]},
+ g3:{n:'Koshi 3×3',s:G3},
+ g4:{n:'Koshi 4×4',s:G4},
+ hslat:{n:'Slats (rotatable)',s:[.25,.5,.75].map(t=>[0,t,1,t])},
+ oct:{n:'Octagon',s:OC},
+ octcross:{n:'Octagon + cross',s:[...OC,...CR]},
+ rays:{n:'Eight-point rays',s:RAYS},
+ goma:{n:'Goma (approx.: diamond + corner ticks)',s:[...DI,[0,0,.25,.25],[1,0,.75,.25],[1,1,.75,.75],[0,1,.25,.75]]}
+};
+// Triangle patterns: segments in barycentric coords of (apex, base-left, base-right)
+const V=[[1,0,0],[0,1,0],[0,0,1]],G=[1/3,1/3,1/3],M=[[.5,.5,0],[0,.5,.5],[.5,0,.5]];
+const mix=(p,q,t)=>p.map((v,i)=>v*(1-t)+q[i]*t);
+const ASA=V.map(v=>[G,v]), YY=M.map(m=>[G,m]);
+const ALT=[[V[0],M[1]],[V[1],M[2]],[V[2],M[0]]];
+const INN=[[M[0],M[1]],[M[1],M[2]],[M[2],M[0]]];
+const THIRDS=[0,1,2].flatMap(k=>{const a=V[k],o=[V[(k+1)%3],V[(k+2)%3]];return [1/3,2/3].map(t=>[mix(a,o[0],t),mix(a,o[1],t)]);});
+const TRI={
+ none:{n:'Empty',s:[]},
+ asanoha:{n:'Asanoha (hemp leaf)',s:ASA},
+ y:{n:'Y / three-spoke',s:YY},
+ star6:{n:'Six-spoke star',s:[...ASA,...YY]},
+ alt:{n:'Altitudes',s:ALT},
+ inner:{n:'Inner triangle',s:INN},
+ innerasa:{n:'Inner triangle + asanoha',s:[...INN,...ASA]},
+ full:{n:'Altitudes + inner triangle',s:[...ALT,...INN]},
+ thirds:{n:'Thirds grid',s:THIRDS},
+ slats:{n:'Slats (rotatable)',s:[1/3,2/3].map(t=>[mix(V[0],V[1],t),mix(V[0],V[2],t)])},
+ rindo:{n:'Rindo (approx.: vertex-to-thirds star)',s:[0,1,2].flatMap(k=>{const a=V[(k+1)%3],b=V[(k+2)%3];return [1/3,2/3].map(t=>[V[k],mix(a,b,t)]);})}
+};
+const lib=l=>l==='tri'?TRI:SQ;
+
+/* ---------- woods ---------- */
+const WOODS=[
+ {id:'hinoki',name:'Hinoki (cypress)',color:'#ecd29a'},
+ {id:'sugi',name:'Sugi (cedar)',color:'#d8a868'},
+ {id:'kiri',name:'Kiri (paulownia)',color:'#efe3c8'},
+ {id:'ash',name:'Ash, whitewashed',color:'#d6d0c0'},
+ {id:'keyaki',name:'Keyaki (zelkova)',color:'#a66b3c'},
+ {id:'cherry',name:'Cherry',color:'#b0522e'},
+ {id:'walnut',name:'Walnut',color:'#5a3b26'},
+ {id:'kuro',name:'Ebonised (kuro)',color:'#2b211b'}
+];
+
+/* ---------- state ---------- */
+let S, LAY, hist=[], fut=[];
+const B={tool:'paint',p:'star',w:'hinoki',t:'default',a:0,useA:false,useP:true,useW:false,useT:false,partner:'none',mh:false,mv:false};
+
+function defaults(){
+ return {format:'kumiko-designer',version:1,name:'Untitled panel',lattice:'sq',rot:false,cols:6,rows:10,cell:60,
+  frame:{width:24,wood:'keyaki'},grid:{width:8,wood:'hinoki'},strip:{width:4,wood:'sugi'},
+  bg:'washi',grain:true,dims:true,woods:WOODS.map(w=>({...w})),cells:{}};
+}
+function fillWith(p,onlyKeys){ LAY=layout(); for(const c of LAY.cells){ S.cells[c.k]={p}; } }
+function defaultPat(l){return l==='tri'?'asanoha':'diacross';}
+
+/* ---------- geometry ---------- */
+function layout(){
+ const {lattice,cols,rows,cell}=S; const cells=[],lat=[]; let W,H;
+ if(lattice==='sq'){
+  W=cols*cell;H=rows*cell;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=c*cell,y=r*cell;
+   cells.push({k:r+','+c,r,c,x,y,w:cell,h:cell,poly:[[x,y],[x+cell,y],[x+cell,y+cell],[x,y+cell]]});}
+  for(let c=1;c<cols;c++)lat.push([c*cell,0,c*cell,H]);
+  for(let r=1;r<rows;r++)lat.push([0,r*cell,W,r*cell]);
+ }else{
+  const ci=S.rot?rows:cols,ri=S.rot?cols:rows;
+  const s=cell,h=s*SQRT3_2;W=ci*s;H=ri*h;
+  for(let r=0;r<ri;r++)for(let i=-1;i<=2*ci-1;i++){
+   const up=(((i+r)%2)+2)%2===0;
+   const pts=up?[[(i+1)*s/2,r*h],[i*s/2,(r+1)*h],[(i+2)*s/2,(r+1)*h]]
+               :[[(i+1)*s/2,(r+1)*h],[i*s/2,r*h],[(i+2)*s/2,r*h]];
+   cells.push({k:r+','+i,r,c:i,up,pts,poly:pts});
+  }
+  for(let r=1;r<ri;r++)lat.push([0,r*h,W,r*h]);
+  for(let k=-ri;k<=ci+ri;k++){const x0=s/2+k*s;
+   lat.push([x0,0,x0+ri*s/2,H]);lat.push([x0,0,x0-ri*s/2,H]);}
+  if(S.rot){const sw=([x,y])=>[y,x];
+   for(const c of cells){c.pts=c.pts.map(sw);c.poly=c.pts;}
+   for(let j=0;j<lat.length;j++){const [a,b,c,d]=lat[j];lat[j]=[b,a,d,c];}
+   [W,H]=[H,W];}
+ }
+ const map=new Map(cells.map(c=>[c.k,c]));
+ const lat2=lat.filter(l=>clipLen(l,W,H)>1);
+ return {W,H,cells,map,lat:lat2};
+}
+function clipLen([x1,y1,x2,y2],W,H){
+ let t0=0,t1=1;const dx=x2-x1,dy=y2-y1,p=[-dx,dx,-dy,dy],q=[x1,W-x1,y1,H-y1];
+ for(let i=0;i<4;i++){
+  if(p[i]===0){if(q[i]<0)return 0;}
+  else{const t=q[i]/p[i];
+   if(p[i]<0){if(t>t1)return 0;if(t>t0)t0=t;}else{if(t<t0)return 0;if(t<t1)t1=t;}}
+ }
+ return (t1-t0)*Math.hypot(dx,dy);
+}
+function absSegs(l,id,g,a=0){
+ const P=lib(l)[id]; if(!P)return [];
+ if(l==='sq')return P.s.map(([x1,y1,x2,y2])=>{let p=[x1,y1],q=[x2,y2];
+  for(let i=0;i<a;i++){p=[1-p[1],p[0]];q=[1-q[1],q[0]];}
+  return [g.x+p[0]*g.w,g.y+p[1]*g.h,g.x+q[0]*g.w,g.y+q[1]*g.h];});
+ const rot=b=>{let r=b;for(let i=0;i<a;i++)r=[r[2],r[0],r[1]];return r;};
+ const f=b=>(b=rot(b),[b[0]*g.pts[0][0]+b[1]*g.pts[1][0]+b[2]*g.pts[2][0],b[0]*g.pts[0][1]+b[1]*g.pts[1][1]+b[2]*g.pts[2][1]]);
+ return P.s.map(([p,q])=>[...f(p),...f(q)]);
+}
+
+/* ---------- drawing ---------- */
+function shade(hex,k){
+ const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;
+ r=clamp(Math.round(r*k),0,255);g=clamp(Math.round(g*k),0,255);b=clamp(Math.round(b*k),0,255);
+ return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+const woodColor=id=>{const w=S.woods.find(w=>w.id===id);return w?w.color:'#c9a26b';};
+function strip([x1,y1,x2,y2],w,ext){
+ const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<1e-6)return '';
+ const ux=dx/L,uy=dy/L;x1-=ux*ext;y1-=uy*ext;x2+=ux*ext;y2+=uy*ext;
+ const nx=-uy*w/2,ny=ux*w/2;
+ return `<polygon points="${f2(x1+nx)},${f2(y1+ny)} ${f2(x2+nx)},${f2(y2+ny)} ${f2(x2-nx)},${f2(y2-ny)} ${f2(x1-nx)},${f2(y1-ny)}"/>`;
+}
+function cellInner(c,S_=S,L=S_.lattice){
+ const d=S_.cells[c.k];if(!d||!d.p||d.p==='none')return '';
+ const segs=absSegs(L,d.p,c,d.a||0);if(!segs.length)return '';
+ const col=woodColor(d.w||S_.strip.wood),w=d.t||S_.strip.width;
+ return `<g fill="${col}" stroke="${shade(col,.55)}" stroke-width=".35" stroke-linejoin="round">${segs.map(s=>strip(s,w,w*.5)).join('')}</g>`;
+}
+function render(){
+ LAY=layout();const {W,H,cells,lat}=LAY;const f=S.frame.width;
+ const TW=W+2*f,TH=H+2*f,mx=Math.max(TW,TH),pad=S.dims?mx*.07:mx*.02;
+ const svg=$('#svg');svg.setAttribute('viewBox',`${f2(-pad)} ${f2(-pad)} ${f2(TW+2*pad)} ${f2(TH+2*pad)}`);
+ const fc=woodColor(S.frame.wood),gc=woodColor(S.grid.wood),gw=S.grid.width;
+ const bg={washi:'url(#paper)',glow:'url(#glow)',dark:'#1b1815',none:null}[S.bg];
+ let h=`<defs>
+  <clipPath id="clip"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#faf4e4"/><stop offset="1" stop-color="#eadfc4"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#e8b95a"/></radialGradient>
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency="0.12 0.5" numOctaves="2" seed="7" result="n"/>
+   <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.08  0 0 0 0 0.02  0 0 0 0.55 -0.2" result="a"/>
+   <feComposite in="a" in2="SourceAlpha" operator="in" result="g"/>
+   <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
+  </filter></defs>`;
+ if(bg)h+=`<rect x="${f}" y="${f}" width="${W}" height="${H}" fill="${bg}"/>`;
+ h+=`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${f} ${f})" clip-path="url(#clip)">`;
+ h+=`<g id="cellsLayer">`+cells.map(c=>`<g data-cg="${c.k}">${cellInner(c)}</g>`).join('')+`</g>`;
+ h+=`<g fill="${gc}" stroke="${shade(gc,.55)}" stroke-width=".4">${lat.map(l=>strip(l,gw,0)).join('')}</g>`;
+ h+=`</g>`;
+ const ec=shade(fc,.55);
+ h+=`<path fill="${fc}" fill-rule="evenodd" stroke="${ec}" stroke-width=".6" d="M0 0H${TW}V${TH}H0Z M${f} ${f}V${f+H}H${f+W}V${f}Z"/>`;
+ if(f>0)h+=`<path fill="none" stroke="${ec}" stroke-width=".5" d="M0 0L${f} ${f}M${TW} 0L${f+W} ${f}M0 ${TH}L${f} ${f+H}M${TW} ${TH}L${f+W} ${f+H}"/>`;
+ h+=`</g>`;
+ h+=`<g class="hits" transform="translate(${f} ${f})" clip-path="url(#clip)">`+cells.map(c=>`<polygon class="hit" data-k="${c.k}" points="${c.poly.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}"/>`).join('')+`</g>`;
+ if(S.dims){const fs=mx*.028,col='#b9ad98';
+  h+=`<g class="dim" fill="${col}" stroke="${col}" font-family="system-ui,sans-serif" font-size="${f2(fs)}">
+   <path d="M0 ${f2(TH+pad*.45)}H${TW}M0 ${f2(TH+pad*.3)}V${f2(TH+pad*.6)}M${TW} ${f2(TH+pad*.3)}V${f2(TH+pad*.6)}" fill="none" stroke-width=".8"/>
+   <text x="${TW/2}" y="${f2(TH+pad*.45+fs*1.05)}" text-anchor="middle" stroke="none">${f2(TW)} mm</text>
+   <path d="M${f2(TW+pad*.45)} 0V${TH}M${f2(TW+pad*.3)} 0H${f2(TW+pad*.6)}M${f2(TW+pad*.3)} ${TH}H${f2(TW+pad*.6)}" fill="none" stroke-width=".8"/>
+   <text transform="translate(${f2(TW+pad*.45+fs*1.05)} ${TH/2}) rotate(-90)" text-anchor="middle" stroke="none">${f2(TH)} mm</text></g>`;}
+ svg.innerHTML=h;
+ $('#size').textContent=`Panel ${f2(TW)} × ${f2(TH)} mm  (inner ${f2(W)} × ${f2(H)}) · ${cells.length} cells`;
+ renderMats();
+}
+function redrawCell(k){
+ const c=LAY.map.get(k),g=$(`[data-cg="${k}"]`);if(c&&g)g.innerHTML=cellInner(c);
+}
+
+/* ---------- materials ---------- */
+function renderMats(){
+ const m=new Map();
+ const add=(wid,w,len,label)=>{const key=wid+'|'+w+'|'+(label||'');let e=m.get(key);if(!e){e={wid,w,len:0,n:0,label};m.set(key,e);}e.len+=len;e.n++;};
+ const {W,H}=LAY,f=S.frame.width,TW=W+2*f,TH=H+2*f;
+ if(f>0){add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TH,'frame');add(S.frame.wood,f,TH,'frame');}
+ for(const l of LAY.lat){const L=clipLen(l,W,H);if(L>1)add(S.grid.wood,S.grid.width,L,'lattice');}
+ for(const c of LAY.cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;
+  for(const s of absSegs(S.lattice,d.p,c,d.a||0)){const L=clipLen(s,W,H);if(L>1)add(d.w||S.strip.wood,d.t||S.strip.width,L);}}
+ const rows=[...m.values()].sort((a,b)=>b.len-a.len);
+ $('#mats').innerHTML=rows.map(e=>{const w=S.woods.find(x=>x.id===e.wid);
+  return `<div class="mat"><i style="background:${woodColor(e.wid)}"></i><span>${esc(w?w.name:'Unknown wood')} · ${e.label==='frame'?'frame ':''}${e.w} mm${e.label==='lattice'?' lattice':''}</span><b>${e.n} pcs · ${(e.len/1000).toFixed(2)} m</b></div>`;}).join('')||'<div class="hint">Nothing yet.</div>';
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- UI sync ---------- */
+function woodOpts(withDefault){return (withDefault?'<option value="default">Default</option>':'')+S.woods.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');}
+function thumb(l,id){
+ const col='#7a4f26',cs=(l==='sq')?{x:0,y:0,w:100,h:100}:{pts:[[50,0],[0,86.6],[100,86.6]]};
+ const segs=absSegs(l,id,cs).map(s=>strip(s,6,3)).join('');
+ const frame=l==='sq'?`<rect x="0" y="0" width="100" height="100" fill="none" stroke="#c4a778" stroke-width="7"/>`:`<polygon points="50,0 0,86.6 100,86.6" fill="none" stroke="#c4a778" stroke-width="7" stroke-linejoin="round"/>`;
+ return `<svg viewBox="-6 -6 112 ${l==='sq'?112:99}"><g fill="${col}" stroke="#3d2813" stroke-width=".8">${segs}</g>${frame}</svg>`;
+}
+function syncUI(){
+ const L=S.lattice;
+ $('#name').value=S.name;
+ $('#latSq').classList.toggle('on',L==='sq');$('#latTri').classList.toggle('on',L==='tri');
+ $('#lblCols').textContent=L==='sq'?'Cells across':S.rot?'Triangle rows across':'Triangle sides across';
+ $('#lblRows').textContent=L==='sq'?'Cells down':S.rot?'Triangle sides down':'Triangle rows';
+ $('#rotRow').style.display=L==='tri'?'flex':'none';$('#rot').checked=!!S.rot;
+ $('#cols').value=S.cols;$('#rows').value=S.rows;$('#cell').value=S.cell;$('#fw').value=S.frame.width;
+ $('#gridW').value=S.grid.width;$('#stripW').value=S.strip.width;
+ for(const id of ['frameWood','gridWood','stripWood'])$('#'+id).innerHTML=woodOpts(false);
+ $('#frameWood').value=S.frame.wood;$('#gridWood').value=S.grid.wood;$('#stripWood').value=S.strip.wood;
+ $('#bWood').innerHTML=woodOpts(true);if(!S.woods.some(w=>w.id===B.w))B.w='default';$('#bWood').value=B.w;
+ $('#bWidth').innerHTML='<option value="default">Default</option>'+[2,3,4,5,6,8,10,12,16].map(n=>`<option value="${n}">${n} mm</option>`).join('');$('#bWidth').value=B.t;
+ const na=L==='tri'?3:4,st=L==='tri'?120:90;if(B.a>=na)B.a=0;
+ $('#bAngle').innerHTML=Array.from({length:na},(_,i)=>`<option value="${i}">${i*st}°</option>`).join('');$('#bAngle').value=B.a;
+ $('#partner').innerHTML=Object.entries(lib(L)).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+ if(!lib(L)[B.partner])B.partner='none';$('#partner').value=B.partner;
+ if(!lib(L)[B.p])B.p=defaultPat(L);
+ $('#bg').value=S.bg;$('#grain').checked=S.grain;$('#dims').checked=S.dims;
+ $('#useP').checked=B.useP;$('#useW').checked=B.useW;$('#useT').checked=B.useT;$('#useA').checked=B.useA;
+ $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}</button>`).join('');
+ $('#patName').textContent='Brush: '+lib(L)[B.p].n;
+ $('#woods').innerHTML=S.woods.map((w,i)=>`<div class="wrow"><input type="color" value="${w.color}" data-wi="${i}" data-f="color"><input type="text" value="${esc(w.name)}" data-wi="${i}" data-f="name"><button data-wdel="${i}" title="Remove">✕</button></div>`).join('');
+ $('#mH').classList.toggle('on',B.mh);$('#mV').classList.toggle('on',B.mv);
+ for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).classList.toggle('on',B.tool===t);
+ $('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;
+}
+
+/* ---------- history / persistence ---------- */
+function snapshot(){hist.push(JSON.stringify(S));if(hist.length>100)hist.shift();fut=[];$('#undo').disabled=false;$('#redo').disabled=true;}
+function restore(json){S=JSON.parse(json);}
+function undo(){if(!hist.length)return;fut.push(JSON.stringify(S));restore(hist.pop());full();}
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(S));restore(fut.pop());full();}
+function full(){render();syncUI();save();}
+function mutate(fn){snapshot();fn();full();}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('kumiko.designer.v1',JSON.stringify(S));}catch(e){}},300);}
+
+/* ---------- import / export ---------- */
+function normalize(o){
+ if(!o||typeof o!=='object'||o.format!=='kumiko-designer')throw new Error('Not a Kumiko Designer file');
+ const d=defaults(),L=o.lattice==='tri'?'tri':'sq';
+ const num=(v,a,b,dv)=>Number.isFinite(+v)?clamp(+v,a,b):dv;
+ const n={format:d.format,version:1,name:String(o.name||'Untitled panel').slice(0,80),lattice:L,rot:L==='tri'&&o.rot===true,
+  cols:Math.round(num(o.cols,1,60,d.cols)),rows:Math.round(num(o.rows,1,80,d.rows)),cell:num(o.cell,10,400,d.cell),
+  frame:{width:num(o.frame&&o.frame.width,0,200,d.frame.width),wood:String(o.frame&&o.frame.wood||'keyaki')},
+  grid:{width:num(o.grid&&o.grid.width,.5,60,d.grid.width),wood:String(o.grid&&o.grid.wood||'hinoki')},
+  strip:{width:num(o.strip&&o.strip.width,.5,40,d.strip.width),wood:String(o.strip&&o.strip.wood||'sugi')},
+  bg:['washi','glow','dark','none'].includes(o.bg)?o.bg:'washi',grain:o.grain!==false,dims:o.dims!==false,woods:[],cells:{}};
+ const src=Array.isArray(o.woods)&&o.woods.length?o.woods:d.woods;
+ for(const w of src){if(w&&typeof w.id==='string'&&/^#[0-9a-f]{6}$/i.test(w.color))n.woods.push({id:w.id.slice(0,40),name:String(w.name||w.id).slice(0,40),color:w.color.toLowerCase()});}
+ if(!n.woods.length)n.woods=d.woods;
+ const has=id=>n.woods.some(w=>w.id===id),first=n.woods[0].id;
+ for(const k of ['frame','grid','strip'])if(!has(n[k].wood))n[k].wood=first;
+ S=n;const lay=layout(),pl=lib(L);
+ for(const [k,v] of Object.entries(o.cells||{})){
+  if(v&&v.p==='vslat'&&L==='sq')v={...v,p:'hslat',a:1};
+  if(!lay.map.has(k)||!v||!pl[v.p])continue;
+  const c={p:v.p};if(typeof v.w==='string'&&has(v.w))c.w=v.w;if(Number.isFinite(+v.t)&&+v.t>0)c.t=clamp(+v.t,.5,40);
+  const na=L==='tri'?3:4;if(Number.isInteger(v.a)&&v.a>0&&v.a<na)c.a=v.a;
+  n.cells[k]=c;
+ }
+ return n;
+}
+function loadText(t){
+ try{const o=JSON.parse(t);snapshot();normalize(o);B.p=defaultPat(S.lattice);full();toast('Loaded “'+S.name+'”');}
+ catch(e){hist.pop();toast('Could not load: '+e.message);}
+}
+const slug=()=>(S.name||'kumiko').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'kumiko';
+const jsonText=()=>JSON.stringify(S,null,1);
+function svgString(){
+ const el=$('#svg').cloneNode(true);el.querySelectorAll('.hits').forEach(n=>n.remove());
+ const vb=el.getAttribute('viewBox').split(' ').map(Number);
+ el.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ el.setAttribute('width',Math.round(vb[2]*2));el.setAttribute('height',Math.round(vb[3]*2));
+ el.removeAttribute('id');el.removeAttribute('style');
+ return '<?xml version="1.0" encoding="UTF-8"?>\n'+el.outerHTML;
+}
+async function pngBlob(){
+ const url=URL.createObjectURL(new Blob([svgString()],{type:'image/svg+xml'}));
+ const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(new Error('render failed'));img.src=url;});
+ const vb=$('#svg').getAttribute('viewBox').split(' ').map(Number),sc=2000/vb[2];
+ const cv=document.createElement('canvas');cv.width=2000;cv.height=Math.round(vb[3]*sc);
+ cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+ return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('PNG failed')),'image/png'));
+}
+async function saveBlob(filename,blob){
+ let dl=null;try{dl=window.claude&&await window.claude.use('downloads');}catch(e){}
+ if(dl){
+  try{await dl.save({filename,data:blob});toast('Saved '+filename);return;}
+  catch(e){
+   if(/declin|cancel|denied|reject/i.test(String(e&&(e.code||e.message||e))))return toast('Save cancelled');
+   try{await dl.save({filename,data:new Uint8Array(await blob.arrayBuffer())});toast('Saved '+filename);return;}catch(e2){}
+  }
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ toast('Download requested — if nothing happens, use Copy JSON instead');
+}
+async function copyText(t){
+ try{await navigator.clipboard.writeText(t);return true;}catch(e){}
+ const ta=$('#io');ta.value=t;ta.select();try{return document.execCommand('copy');}catch(e){return false;}
+}
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
+
+/* ---------- painting ---------- */
+function mirrors(k){
+ const c=LAY.map.get(k);if(!c)return [];const out=new Set([k]);const {cols,rows,lattice}=S;
+ const add=(r,i)=>{const kk=r+','+i;if(LAY.map.has(kk))out.add(kk);};
+ if(lattice==='sq'){
+  if(B.mh)add(c.r,cols-1-c.c);if(B.mv)add(rows-1-c.r,c.c);if(B.mh&&B.mv)add(rows-1-c.r,cols-1-c.c);
+ }else{
+  const ci=S.rot?rows:cols,ri=S.rot?cols:rows,mh=S.rot?B.mv:B.mh,mv=S.rot?B.mh:B.mv,okV=ri%2===0;
+  if(mh)add(c.r,2*ci-c.c-2);
+  if(mv&&okV)add(ri-1-c.r,c.c);
+  if(mh&&mv&&okV)add(ri-1-c.r,2*ci-c.c-2);
+ }
+ return [...out];
+}
+function applyBrush(d,mir){
+ if(B.useP)d.p=B.p;
+ if(B.useW){if(B.w==='default')delete d.w;else d.w=B.w;}
+ if(B.useT){if(B.t==='default')delete d.t;else d.t=+B.t;}
+ if(B.useA){const n=S.lattice==='tri'?3:4,a=mir?(n-B.a)%n:B.a;if(a)d.a=a;else delete d.a;}
+}
+function paintCell(k){
+ if(B.tool==='pick'){const d=S.cells[k]||{p:'none'};B.p=d.p||'none';B.w=d.w||'default';B.t=d.t?String(d.t):'default';B.a=d.a||0;B.useA=!!d.a;B.useP=true;B.useW=!!d.w;B.useT=!!d.t;B.tool='paint';syncUI();return;}
+ const n=S.lattice==='tri'?3:4;let na=null;
+ if(B.tool==='rotate'){const d0=S.cells[k]||{p:'none'};na=((d0.a||0)+1)%n;}
+ for(const kk of mirrors(k)){
+  const d=S.cells[kk]||(S.cells[kk]={p:'none'}),mir=kk!==k;
+  if(B.tool==='erase'){d.p='none';delete d.w;delete d.t;delete d.a;}
+  else if(B.tool==='rotate'){const a=mir?(n-na)%n:na;if(a)d.a=a;else delete d.a;}
+  else applyBrush(d,mir);
+  redrawCell(kk);
+ }
+}
+function fillAll(partnerMode){
+ mutate(()=>{
+  for(const c of LAY.cells){
+   const d=S.cells[c.k]||(S.cells[c.k]={p:'none'});
+   const alt=partnerMode&&(S.lattice==='sq'?(c.r+c.c)%2===1:!c.up);
+   if(alt){d.p=B.partner;}else applyBrush(d,false);
+  }
+ });
+}
+
+/* ---------- presets ---------- */
+const PRESETS={
+ shoji:{n:'Classic shoji (plain koshi)',f(){const s=defaults();Object.assign(s,{name:'Shoji screen',cols:5,rows:12,cell:60});s.frame={width:28,wood:'hinoki'};s.grid={width:7,wood:'hinoki'};s.strip.wood='hinoki';return [s,()=>'none'];}},
+ shojig3:{n:'Shoji with fine 3×3 koshi',f(){const s=defaults();Object.assign(s,{name:'Fine koshi shoji',cols:4,rows:9,cell:90});s.frame={width:30,wood:'hinoki'};s.grid={width:8,wood:'hinoki'};s.strip={width:3,wood:'hinoki'};return [s,()=>'g3'];}},
+ asanoha:{n:'Asanoha panel (60° lattice)',f(){const s=defaults();Object.assign(s,{name:'Asanoha panel',lattice:'tri',cols:6,rows:12,cell:90});s.frame={width:26,wood:'keyaki'};s.grid={width:5,wood:'sugi'};s.strip={width:3,wood:'hinoki'};return [s,()=>'asanoha'];}},
+ checker:{n:'Checker: star / diamond, two woods',f(){const s=defaults();Object.assign(s,{name:'Checker panel',cols:8,rows:8,cell:70});s.frame={width:26,wood:'walnut'};s.grid={width:7,wood:'walnut'};s.strip={width:3.5,wood:'hinoki'};return [s,c=>(c.r+c.c)%2?{p:'diacross',w:'sugi'}:{p:'star',w:'kiri'}];}},
+ ranma:{n:'Ranma transom (wide, mirrored)',f(){const s=defaults();Object.assign(s,{name:'Ranma transom',cols:14,rows:4,cell:60});s.frame={width:30,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'sugi'};
+  return [s,c=>{const m=Math.min(c.c,13-c.c);return {p:['rays','hemp','diacross','star'][m%4],w:m%2?'kiri':'hinoki'};}];}},
+ stars:{n:'Hexagram & inner triangle, dark',f(){const s=defaults();Object.assign(s,{name:'Dark triangles',lattice:'tri',cols:5,rows:10,cell:100});s.bg='glow';s.frame={width:24,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'cherry'};return [s,c=>c.up?{p:'innerasa'}:{p:'star6',w:'kiri'}];}},
+ sampler:{n:'Pattern sampler (square)',f(){const s=defaults();Object.assign(s,{name:'Pattern sampler',cols:4,rows:4,cell:90});s.frame={width:24,wood:'keyaki'};s.grid={width:8,wood:'sugi'};s.strip={width:4,wood:'hinoki'};const ids=Object.keys(SQ);return [s,c=>({p:ids[(c.r*4+c.c+0)%ids.length]})];}}
+};
+function applyPreset(id){
+ const P=PRESETS[id];if(!P)return;
+ snapshot();const [s,fn]=P.f();S=s;LAY=layout();
+ for(const c of LAY.cells){const r=fn(c);S.cells[c.k]=typeof r==='string'?{p:r}:r;}
+ B.p=defaultPat(S.lattice);if(S.lattice==='sq'&&B.p==='diacross')B.p='star';
+ full();toast('Loaded preset: '+P.n);
+}
+function newBlank(){
+ snapshot();S=defaults();LAY=layout();for(const c of LAY.cells)S.cells[c.k]={p:'none'};B.p='star';full();
+}
+
+/* ---------- events ---------- */
+function bindNum(id,get,set,lo,hi){
+ $('#'+id).addEventListener('change',e=>{const v=clamp(+e.target.value||lo,lo,hi);if(v===get()){e.target.value=v;return;}mutate(()=>set(v));});
+}
+function prune(){LAY=layout();for(const k of Object.keys(S.cells))if(!LAY.map.has(k))delete S.cells[k];for(const c of LAY.cells)if(!S.cells[c.k])S.cells[c.k]={p:'none'};}
+function init(){
+ $('#preset').innerHTML='<option value="">Choose…</option>'+Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+ $('#preset').onchange=e=>{if(e.target.value)applyPreset(e.target.value);e.target.value='';};
+ $('#name').addEventListener('change',e=>mutate(()=>{S.name=e.target.value.trim()||'Untitled panel';}));
+ const setLat=l=>{if(S.lattice===l)return;mutate(()=>{S.lattice=l;S.rot=false;S.cells={};B.p=defaultPat(l);if(l==='tri'){S.cell=Math.max(S.cell,70);}LAY=layout();for(const c of LAY.cells)S.cells[c.k]={p:defaultPat(l)};});};
+ $('#rot').onchange=e=>mutate(()=>{S.rot=e.target.checked;[S.cols,S.rows]=[S.rows,S.cols];});
+ $('#latSq').onclick=()=>setLat('sq');$('#latTri').onclick=()=>setLat('tri');
+ bindNum('cols',()=>S.cols,v=>{S.cols=Math.round(v);prune();},1,60);
+ bindNum('rows',()=>S.rows,v=>{S.rows=Math.round(v);prune();},1,80);
+ bindNum('cell',()=>S.cell,v=>{S.cell=v;},15,300);
+ bindNum('fw',()=>S.frame.width,v=>{S.frame.width=v;},0,120);
+ bindNum('gridW',()=>S.grid.width,v=>{S.grid.width=v;},.5,40);
+ bindNum('stripW',()=>S.strip.width,v=>{S.strip.width=v;},.5,30);
+ $('#frameWood').onchange=e=>mutate(()=>{S.frame.wood=e.target.value;});
+ $('#gridWood').onchange=e=>mutate(()=>{S.grid.wood=e.target.value;});
+ $('#stripWood').onchange=e=>mutate(()=>{S.strip.wood=e.target.value;});
+ $('#bg').onchange=e=>mutate(()=>{S.bg=e.target.value;});
+ $('#grain').onchange=e=>mutate(()=>{S.grain=e.target.checked;});
+ $('#dims').onchange=e=>mutate(()=>{S.dims=e.target.checked;});
+ $('#bWood').onchange=e=>{B.w=e.target.value;B.useW=true;syncUI();};
+ $('#bWidth').onchange=e=>{B.t=e.target.value;B.useT=true;syncUI();};
+ $('#bAngle').onchange=e=>{B.a=+e.target.value;B.useA=true;syncUI();};
+ for(const id of ['useP','useW','useT','useA'])$('#'+id).onchange=e=>{B[id]=e.target.checked;};
+ $('#partner').onchange=e=>{B.partner=e.target.value;};
+ $('#pats').onclick=e=>{const b=e.target.closest('.pat');if(!b)return;B.p=b.dataset.p;B.useP=true;if(B.tool!=='paint')B.tool='paint';syncUI();};
+ for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).onclick=()=>{B.tool=t;syncUI();};
+ $('#mH').onclick=()=>{B.mh=!B.mh;syncUI();};$('#mV').onclick=()=>{B.mv=!B.mv;syncUI();};
+ $('#undo').onclick=undo;$('#redo').onclick=redo;
+ $('#fillAll').onclick=()=>fillAll(false);$('#checker').onclick=()=>fillAll(true);
+ // woods palette
+ let pend=false;
+ $('#woods').addEventListener('input',e=>{const i=e.target.dataset.wi;if(i==null)return;if(!pend){snapshot();pend=true;}
+  S.woods[i][e.target.dataset.f]=e.target.value;
+  if(e.target.dataset.f==='color'){render();}
+ });
+ $('#woods').addEventListener('change',e=>{pend=false;full();});
+ $('#woods').addEventListener('click',e=>{const i=e.target.dataset.wdel;if(i==null)return;if(S.woods.length<2)return toast('Keep at least one wood');
+  mutate(()=>{const [w]=S.woods.splice(+i,1),fb=S.woods[0].id;
+   for(const k of ['frame','grid','strip'])if(S[k].wood===w.id)S[k].wood=fb;
+   for(const d of Object.values(S.cells))if(d.w===w.id)delete d.w;});});
+ $('#addWood').onclick=()=>mutate(()=>{let n=1;while(S.woods.some(w=>w.id==='custom'+n))n++;S.woods.push({id:'custom'+n,name:'Custom stain '+n,color:'#8c5a34'});});
+ // save / load
+ $('#dlJson').onclick=()=>saveBlob(slug()+'.kumiko.json',new Blob([jsonText()],{type:'application/json'}));
+ $('#cpJson').onclick=async()=>{const t=jsonText();$('#io').value=t;toast(await copyText(t)?'JSON copied':'Select the text box and copy it');};
+ $('#dlSvg').onclick=()=>saveBlob(slug()+'.svg',new Blob([svgString()],{type:'image/svg+xml'}));
+ $('#dlPng').onclick=async()=>{try{saveBlob(slug()+'.png',await pngBlob());}catch(e){toast('PNG export failed: '+e.message);}};
+ $('#loadTxt').onclick=()=>{const t=$('#io').value.trim();if(!t)return toast('Paste JSON first');loadText(t);};
+ $('#reset').onclick=newBlank;
+ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadText(await f.text());};
+ const drop=$('#drop');let dc=0;
+ addEventListener('dragenter',e=>{e.preventDefault();dc++;drop.style.display='flex';});
+ addEventListener('dragleave',e=>{dc=Math.max(0,dc-1);if(!dc)drop.style.display='none';});
+ addEventListener('dragover',e=>e.preventDefault());
+ addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f)loadText(await f.text());});
+ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}});
+ // canvas painting
+ const svg=$('#svg');let down=false,last=null;
+ const hitAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.k;};
+ svg.addEventListener('pointerdown',e=>{if(e.button>0)return;const k=hitAt(e);if(!k)return;
+  if(B.tool!=='pick')snapshot();down=true;last=k;try{svg.setPointerCapture(e.pointerId);}catch(_){}paintCell(k);});
+ svg.addEventListener('pointermove',e=>{if(!down)return;const k=hitAt(e);if(k&&k!==last){last=k;paintCell(k);}});
+ const end=()=>{if(!down)return;down=false;last=null;renderMats();$('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;save();};
+ svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+
+/* ---------- boot ---------- */
+(function boot(){
+ let loaded=false;
+ try{const t=localStorage.getItem('kumiko.designer.v1');if(t){normalize(JSON.parse(t));loaded=true;}}catch(e){}
+ if(!loaded){S=defaults();LAY=layout();
+  for(const c of LAY.cells)S.cells[c.k]={p:(c.r+c.c)%2?'diacross':'star'};}
+ B.p='star';init();render();syncUI();
+ window.__kumiko={get S(){return S;},normalize,jsonText,applyPreset,svgString,layout:()=>LAY,B,paintCell,mutate,fillAll,undo,redo,loadText,setLat:l=>$(l==='tri'?'#latTri':'#latSq').click()};
+})();
+})();
+</script>
+</body>
+</html>
