@@ -72,6 +72,9 @@ button:disabled{opacity:.4;cursor:default}
 #v3 .bar button.on{background:var(--accent);border-color:var(--accent)}
 #v3 .bar .chk{color:#ddd}
 #v3 .bar .hint{color:#a99}
+#v3 .dep{display:flex;gap:6px;align-items:center;color:#ccb;font-size:12px}
+#v3 .dep label{display:flex;gap:3px;align-items:center}
+#v3 .dep input{width:54px;padding:3px 5px;font-size:12px}
 #v3cv{flex:1;min-height:0;position:relative}
 #v3cv canvas{display:block;width:100%;height:100%}
 #v3msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccb;font-size:15px;pointer-events:none}
@@ -112,7 +115,9 @@ button:disabled{opacity:.4;cursor:default}
   <div id="v3"><div class="bar"><b style="letter-spacing:.04em">3D PREVIEW</b>
     <button id="v3front">☀ Front light</button><button id="v3back">💡 Backlit</button>
     <span class="chk"><input type="checkbox" id="v3paper" checked><label for="v3paper">paper</label></span>
-    <button id="v3reset">Reset view</button><span class="hint">drag to orbit · right-drag to pan · wheel to zoom</span>
+    <button id="v3reset">Reset view</button>
+    <span class="dep">Depth mm: <label>frame<input type="number" id="dF" min="3" max="200" step="1"></label><label>lattice<input type="number" id="dG" min="2" max="200" step="1"></label><label>infill<input type="number" id="dS" min="1" max="200" step="1"></label></span>
+    <button id="v3stl" title="Binary STL in millimetres (wood only)">⬇ STL</button><button id="v3glb" title="GLB with colours, millimetre scale (wood and paper)">⬇ GLB</button><span class="hint">drag to orbit · right-drag to pan · wheel to zoom</span>
     <span class="sp" style="flex:1"></span><button id="v3close">✕ Close</button></div>
    <div id="v3cv"><div id="v3msg"></div></div></div>
  </div>
@@ -310,7 +315,7 @@ const TRI={
  mikado:{n:'Mikado (Mikadotsunagi)',s:CHORDS(1/3)},
  sakura:{n:'Sakura',s:[...CORNERS(.25),...[0,1,2].map(k=>[G,PT(k,.75,.125)])]},
  benten:{n:'Bebten-Kikko',s:[[PT(0,.7,.15),PT(1,.7,.15)],[PT(1,.7,.15),PT(2,.7,.15)],[PT(2,.7,.15),PT(0,.7,.15)],...CORNERS(.25)]},
- rindo:{n:'Rindo',s:RINDO,pivot:'r3'},
+ rindo:{n:'Rindo',s:RINDO,pivot:'r3',corner:true},
  // side strips (15° either side of the middle) first, the middle strip from the corner last: it covers their ends,
  // so each side strip shows from the corner formed by the middle strip and the lattice
  rindoasa:{n:'Rindo asa-no-ha',s:[...[15,45].map(d=>{const r=d*Math.PI/180,t=Math.sin(r)/Math.sin(2*Math.PI/3-r);return [V[0],mix(V[1],V[2],t)];}),[V[0],mix(V[1],V[2],.5)]],pivot:'r3'},
@@ -342,7 +347,7 @@ const B={tool:'paint',p:'star',w:'hinoki',t:'default',a:0,useA:false,useP:true,u
 function defaults(){
  return {format:'kumiko-designer',version:1,name:'Untitled panel',lattice:'sq',rot:false,cols:6,rows:10,cell:60,
   frame:{width:24,wood:'keyaki'},grid:{width:8,wood:'hinoki'},strip:{width:4,wood:'sugi'},
-  bg:'washi',grain:true,dims:true,woods:WOODS.map(w=>({...w})),cells:{}};
+  depth:{frame:30,grid:20,strip:17},bg:'washi',grain:true,dims:true,woods:WOODS.map(w=>({...w})),cells:{}};
 }
 function fillWith(p,onlyKeys){ LAY=layout(); for(const c of LAY.cells){ S.cells[c.k]={p}; } }
 function defaultPat(l){return l==='tri'?'asanoha':'diacross';}
@@ -430,8 +435,15 @@ function clipPoly(P,C){ // Sutherland–Hodgman against a convex polygon
  return out;
 }
 // Strips of one cell as polygons: clipped to the cell, with mitred joints where strips meet inside it.
-function cellPolys(l,id,g,a,w){
- const poly=cellPts(g),segs=absSegs(l,id,g,a),arcs=absArcs(l,id,g,a),out=[];
+function cellPolys(l,id,g,a,w,gw=0){
+ const poly=cellPts(g),P0=lib(l)[id];let segs=absSegs(l,id,g,a);
+ if(P0&&P0.corner&&gw>0){ // strips that end on a cell corner start from the lattice's inner corner instead
+  const cx=poly.reduce((t,p)=>t+p[0],0)/poly.length,cy=poly.reduce((t,p)=>t+p[1],0)/poly.length;
+  const mv=(x,y)=>{const i=poly.findIndex(p=>Math.hypot(p[0]-x,p[1]-y)<1e-6*(1+Math.abs(x)+Math.abs(y)));if(i<0)return [x,y];
+   const p=poly[i],q=poly[(i+1)%poly.length],r=poly[(i+poly.length-1)%poly.length],ang=Math.acos(((q[0]-p[0])*(r[0]-p[0])+(q[1]-p[1])*(r[1]-p[1]))/(Math.hypot(q[0]-p[0],q[1]-p[1])*Math.hypot(r[0]-p[0],r[1]-p[1])));
+   const d=(gw/2)/Math.sin(ang/2),L=Math.hypot(cx-p[0],cy-p[1]);return [p[0]+(cx-p[0])/L*d,p[1]+(cy-p[1])/L*d];};
+  segs=segs.map(([x1,y1,x2,y2])=>[...mv(x1,y1),...mv(x2,y2)]);}
+ const arcs=absArcs(l,id,g,a),out=[];
  const sz=Math.hypot(poly[1][0]-poly[0][0],poly[1][1]-poly[0][1]),eps=sz*1e-4;
  const onEdge=p=>poly.some((A,i)=>{const B=poly[(i+1)%poly.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);return Math.abs((B[0]-A[0])*(p[1]-A[1])-(B[1]-A[1])*(p[0]-A[0]))/L<eps*20;});
  const S2=segs.map(([x1,y1,x2,y2])=>{const L=Math.hypot(x2-x1,y2-y1);return {A:[x1,y1],B:[x2,y2],L,u:L?[(x2-x1)/L,(y2-y1)/L]:[1,0]};}).filter(q=>q.L>eps);
@@ -476,7 +488,7 @@ function strip([x1,y1,x2,y2],w,ext){
 }
 function cellInner(c,S_=S,L=S_.lattice){
  const d=S_.cells[c.k];if(!d||!d.p||d.p==='none')return '';
- const w=d.t||S_.strip.width,pg=cellPolys(L,d.p,c,d.a||0,w);if(!pg.length)return '';
+ const w=d.t||S_.strip.width,pg=cellPolys(L,d.p,c,d.a||0,w,S_.grid.width);if(!pg.length)return '';
  const col=woodColor(d.w||S_.strip.wood);
  return `<g fill="${col}" stroke="${shade(col,.55)}" stroke-width=".35" stroke-linejoin="round">${pg.map(polyStr).join('')}</g>`;
 }
@@ -554,7 +566,7 @@ function renderMats(){
   for(const r of absArcs(S.lattice,d.p,c,d.a||0))add(d.w||S.strip.wood,d.t||S.strip.width,r.len,'arc');}
  const rows=[...m.values()].sort((a,b)=>b.len-a.len);
  $('#mats').innerHTML=rows.map(e=>{const w=S.woods.find(x=>x.id===e.wid);
-  return `<div class="mat"><i style="background:${woodColor(e.wid)}"></i><span>${esc(w?w.name:'Unknown wood')} · ${e.label==='frame'?'frame ':''}${e.w} mm${e.label==='lattice'?' lattice':e.label==='arc'?' bent (arc)':''}</span><b>${e.n} pcs · ${(e.len/1000).toFixed(2)} m</b></div>`;}).join('')||'<div class="hint">Nothing yet.</div>';
+  return `<div class="mat"><i style="background:${woodColor(e.wid)}"></i><span>${esc(w?w.name:'Unknown wood')} · ${e.label==='frame'?'frame ':''}${e.w} × ${e.label==='frame'?S.depth.frame:e.label==='lattice'?S.depth.grid:S.depth.strip} mm${e.label==='lattice'?' lattice':e.label==='arc'?' bent (arc)':''}</span><b>${e.n} pcs · ${(e.len/1000).toFixed(2)} m</b></div>`;}).join('')||'<div class="hint">Nothing yet.</div>';
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -562,7 +574,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function woodOpts(withDefault){return (withDefault?'<option value="default">Default</option>':'')+S.woods.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');}
 function thumb(l,id){
  const col='#7a4f26',cs=(l==='sq')?{x:0,y:0,w:100,h:100}:{pts:[[50,0],[0,86.6],[100,86.6]]};
- const segs=cellPolys(l,id,cs,0,6).map(polyStr).join('');
+ const segs=cellPolys(l,id,cs,0,6,7).map(polyStr).join('');
  const frame=l==='sq'?`<rect x="0" y="0" width="100" height="100" fill="none" stroke="#c4a778" stroke-width="7"/>`:`<polygon points="50,0 0,86.6 100,86.6" fill="none" stroke="#c4a778" stroke-width="7" stroke-linejoin="round"/>`;
  return `<svg viewBox="-6 -6 112 ${l==='sq'?112:99}"><g fill="${col}" stroke="#3d2813" stroke-width=".8">${segs}</g>${frame}</svg>`;
 }
@@ -590,6 +602,7 @@ function syncUI(){
  if(!lib(L)[B.partner])B.partner='none';$('#partner').value=B.partner;
  if(!lib(L)[B.p])B.p=defaultPat(L);
  syncLit();renderPicPal();
+ $('#dF').value=S.depth.frame;$('#dG').value=S.depth.grid;$('#dS').value=S.depth.strip;
  $('#bg').value=S.bg;$('#grain').checked=S.grain;$('#dims').checked=S.dims;
  $('#useP').checked=B.useP;$('#useW').checked=B.useW;$('#useT').checked=B.useT;$('#useA').checked=B.useA;
  $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}</button>`).join('');
@@ -619,6 +632,7 @@ function normalize(o){
   frame:{width:num(o.frame&&o.frame.width,0,200,d.frame.width),wood:String(o.frame&&o.frame.wood||'keyaki')},
   grid:{width:num(o.grid&&o.grid.width,.5,60,d.grid.width),wood:String(o.grid&&o.grid.wood||'hinoki')},
   strip:{width:num(o.strip&&o.strip.width,.5,40,d.strip.width),wood:String(o.strip&&o.strip.wood||'sugi')},
+  depth:{frame:num(o.depth&&o.depth.frame,3,200,d.depth.frame),grid:num(o.depth&&o.depth.grid,2,200,d.depth.grid),strip:num(o.depth&&o.depth.strip,1,200,d.depth.strip)},
   bg:['washi','glow','dark','none'].includes(o.bg)?o.bg:'washi',grain:o.grain!==false,dims:o.dims!==false,woods:[],cells:{}};
  const src=Array.isArray(o.woods)&&o.woods.length?o.woods:d.woods;
  for(const w of src){if(w&&typeof w.id==='string'&&/^#[0-9a-f]{6}$/i.test(w.color))n.woods.push({id:w.id.slice(0,40),name:String(w.name||w.id).slice(0,40),color:w.color.toLowerCase()});}
@@ -774,7 +788,10 @@ function init(){
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).onclick=()=>{B.tool=t;syncUI();};
  $('#mH').onclick=()=>{B.mh=!B.mh;syncUI();};$('#mV').onclick=()=>{B.mv=!B.mv;syncUI();};
  $('#tLight').onclick=toggleLit;
- $('#t3d').onclick=open3D;$('#v3close').onclick=close3D;$('#v3reset').onclick=()=>T3.lib&&frame3D();
+ $('#t3d').onclick=open3D;
+ bindNum('dF',()=>S.depth.frame,v=>{S.depth.frame=v;},3,200);bindNum('dG',()=>S.depth.grid,v=>{S.depth.grid=v;},2,200);bindNum('dS',()=>S.depth.strip,v=>{S.depth.strip=v;},1,200);
+ for(const id of ['dF','dG','dS'])$('#'+id).addEventListener('change',()=>{if(T3.on&&T3.lib){build3D();sync3D();}});
+ $('#v3stl').onclick=()=>export3D('stl');$('#v3glb').onclick=()=>export3D('glb');$('#v3close').onclick=close3D;$('#v3reset').onclick=()=>T3.lib&&frame3D();
  $('#v3front').onclick=()=>{T3.lit=false;sync3D();};$('#v3back').onclick=()=>{T3.lit=true;sync3D();};$('#v3paper').onchange=()=>T3.lib&&sync3D();
  $('#picFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadPic(f);};
  $('#picGo').onclick=()=>picGenerate(false);
@@ -842,7 +859,7 @@ function cellOpen(id,w){ // fraction of a cell's area that lets light through (l
  const px=()=>x.getImageData(0,0,cv.width,cv.height).data;let d=px(),area=0,lit=0;
  for(let i=3;i<d.length;i+=4)if(d[i]>127)area++;
  x.save();polyPath(x,poly);x.clip();x.strokeStyle='#000';x.lineWidth=gw;polyPath(x,poly);x.stroke();
- x.fillStyle='#000';for(const pg of cellPolys(L,id,g,0,w)){polyPath(x,pg);x.fill();}
+ x.fillStyle='#000';for(const pg of cellPolys(L,id,g,0,w,gw)){polyPath(x,pg);x.fill();}
  x.restore();d=px();for(let i=0;i<d.length;i+=4)if(d[i+3]>127&&d[i]>127)lit++;
  const o=area?lit/area:0;OPEN.set(key,o);return o;
 }
@@ -932,6 +949,11 @@ function loadPic(file){
 
 /* ---------- 3D preview (three.js, loaded on first use) ---------- */
 const T3={lib:null,on:false,lit:null};
+function insetPoly(P,d){ // convex polygon shrunk by d on every side
+ let ar=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];ar+=p[0]*q[1]-q[0]*p[1];}const sg=ar>0?1:-1,n=P.length;
+ const L=P.map((p,i)=>{const q=P[(i+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy),nx=-dy/l*sg,ny=dx/l*sg;return [p[0]+nx*d,p[1]+ny*d,dx,dy];});
+ return L.map((a,i)=>{const b=L[(i+n-1)%n],den=b[2]*a[3]-b[3]*a[2];if(Math.abs(den)<1e-9)return [a[0],a[1]];const t=((a[0]-b[0])*a[3]-(a[1]-b[1])*a[2])/den;return [b[0]+b[2]*t,b[1]+b[3]*t];});
+}
 function stripPts([x1,y1,x2,y2],w){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<1e-6)return null;const nx=-dy/L*w/2,ny=dx/L*w/2;return [[x1+nx,y1+ny],[x2+nx,y2+ny],[x2-nx,y2-ny],[x1-nx,y1-ny]];}
 async function open3D(){
  $('#v3').style.display='flex';T3.on=true;$('#v3msg').textContent='';
@@ -949,7 +971,7 @@ function init3D(){
  const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
  r.toneMapping=THREE.ACESFilmicToneMapping;el.appendChild(r.domElement);
  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,1,200000),ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;
- const hemi=new THREE.HemisphereLight(0xfff4e6,0x2a2420,1),key=new THREE.DirectionalLight(0xfff1dc,2.2),back=new THREE.PointLight(0xffc98a,0,0,0);
+ const hemi=new THREE.HemisphereLight(0xfff4e6,0x6b5c4c,1.1),key=new THREE.DirectionalLight(0xfff1dc,2.2),back=new THREE.PointLight(0xffc98a,0,0,0);
  key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-0.0004;scene.add(hemi,key,key.target,back);
  Object.assign(T3,{r,scene,cam,ctl,hemi,key,back,group:null});
  new ResizeObserver(resize3D).observe(el);
@@ -960,12 +982,13 @@ function build3D(){
  const {THREE,mergeGeometries}=T3.lib;
  if(T3.group){T3.scene.remove(T3.group);T3.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}
  LAY=layout();const {W,H,cells,lat}=LAY,f=S.frame.width,gw=S.grid.width;
- const DF=Math.max(24,gw*3),DG=DF*.7,DS=DG*.85;T3.depth={DF,DG,DS};  // frame, lattice and infill depths (mm)
- const rect=[[0,0],[W,0],[W,H],[0,H]],geos=[],col=new THREE.Color();
+ const DF=S.depth.frame,DG=S.depth.grid,DS=S.depth.strip;  // frame, lattice and infill depths (mm)
+ const rect=[[0,0],[W,0],[W,H],[0,H]],geos=[],col=new THREE.Color();let nth=0;
  const add=(pts,hex,depth,holes)=>{
   let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}if(Math.abs(a)<.02)return;
   const sh=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x-W/2,H/2-y)));
   if(holes)for(const hp of holes)sh.holes.push(new THREE.Path(hp.map(([x,y])=>new THREE.Vector2(x-W/2,H/2-y))));
+  if(!holes)depth+=((nth++)%5-2)*.12;
   const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false,curveSegments:1});g.translate(0,0,-depth/2);
   col.set(hex);const j=1+(Math.random()-.5)*.1,n=g.attributes.position.count,c=new Float32Array(n*3);
   for(let i=0;i<n;i++){c[i*3]=col.r*j;c[i*3+1]=col.g*j;c[i*3+2]=col.b*j;}g.setAttribute('color',new THREE.BufferAttribute(c,3));geos.push(g);};
@@ -973,12 +996,13 @@ function build3D(){
  for(const l of lat){const p=stripPts(l,gw);if(p){const c=clipPoly(p,rect);if(c.length>2)add(c,woodColor(S.grid.wood),DG);}}
  // infill
  for(const c of cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;const w=d.t||S.strip.width,hex=woodColor(d.w||S.strip.wood);
-  for(const pg of cellPolys(S.lattice,d.p,c,d.a||0,w)){const q=clipPoly(pg,rect);if(q.length>2)add(q,hex,DS);}}
+  const inner=insetPoly(cellPts(c),gw/2);
+  for(const pg of cellPolys(S.lattice,d.p,c,d.a||0,w,gw)){const q=clipPoly(clipPoly(pg,inner),rect);if(q.length>2)add(q,hex,DS);}}
  // frame
  if(f>0)add([[-f,-f],[W+f,-f],[W+f,H+f],[-f,H+f]],woodColor(S.frame.wood),DF,[[[0,0],[0,H],[W,H],[W,0]]]);
  const group=new THREE.Group();
  if(geos.length){const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0}));m.castShadow=m.receiveShadow=true;group.add(m);}
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0}));m.castShadow=m.receiveShadow=true;group.add(m);T3.wood=m;}else T3.wood=null;
  const paper=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshStandardMaterial({color:0xf3ead6,roughness:.95,emissive:0xffd29a,emissiveIntensity:0,side:THREE.DoubleSide}));
  paper.position.z=-DG/2-.6;paper.receiveShadow=true;group.add(paper);T3.paper=paper;
  T3.scene.add(group);T3.group=group;T3.size=Math.max(W+2*f,H+2*f);
@@ -996,7 +1020,19 @@ function sync3D(){
  T3.scene.background=new THREE.Color(lit?0x0b0908:0x2a2522);
  T3.r.toneMappingExposure=lit?1.15:1;
 }
-function frame3D(){const R=T3.size,d=R*1.75;T3.cam.position.set(R*.32,R*.12,d);T3.ctl.target.set(0,0,0);T3.ctl.update();}
+async function export3D(kind){
+ if(!T3.wood)return toast('Nothing to export');
+ const {THREE}=T3.lib,name=slug();
+ try{
+  if(kind==='stl'){const {STLExporter}=await import('three/addons/exporters/STLExporter.js');
+   const dv=new STLExporter().parse(T3.wood,{binary:true});saveBlob(name+'.stl',new Blob([dv],{type:'model/stl'}));}
+  else{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
+   const root=new THREE.Group(),w=T3.wood.clone();root.add(w);if(T3.paper.visible)root.add(T3.paper.clone());
+   root.scale.setScalar(.001); // glTF units are metres
+   const buf=await new GLTFExporter().parseAsync(root,{binary:true});saveBlob(name+'.glb',new Blob([buf],{type:'model/gltf-binary'}));}
+ }catch(e){toast('Export failed: '+e.message);}
+}
+function frame3D(){const R=T3.size,d=R*1.75;T3.cam.near=R*.02;T3.cam.far=R*30;T3.cam.updateProjectionMatrix();T3.ctl.minDistance=R*.08;T3.ctl.maxDistance=R*8;T3.cam.position.set(R*.32,R*.12,d);T3.ctl.target.set(0,0,0);T3.ctl.update();}
 
 /* ---------- boot ---------- */
 (function boot(){
