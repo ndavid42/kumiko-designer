@@ -271,18 +271,37 @@ const ASA=V.map(v=>[G,v]), YY=M.map(m=>[G,m]);
 const ALT=[[V[0],M[1]],[V[1],M[2]],[V[2],M[0]]];
 const INN=[[M[0],M[1]],[M[1],M[2]],[M[2],M[0]]];
 const THIRDS=[0,1,2].flatMap(k=>{const a=V[k],o=[V[(k+1)%3],V[(k+2)%3]];return [1/3,2/3].map(t=>[mix(a,o[0],t),mix(a,o[1],t)]);});
+// helpers: chords parallel to each side at barycentric weight t; corner chords; per-vertex points
+const CHORDS=t=>[0,1,2].map(k=>[mix(V[(k+1)%3],V[k],t),mix(V[(k+2)%3],V[k],t)]);
+const CORNERS=t=>[0,1,2].map(k=>[mix(V[k],V[(k+1)%3],t),mix(V[k],V[(k+2)%3],t)]);
+const PT=(k,main,rest)=>{const p=[rest,rest,rest];p[k]=main;return p;};
+const RINDO=[[V[1],mix(V[0],V[2],.3)],[V[2],mix(V[0],V[1],.3)]];
+const DPT=[.46,.27,.27],DA=[.2,.8,0],DB=[.2,0,.8];
+// Pattern geometry measured from published kumiko drawings (see README). pivot: the cell orients itself toward a
+// vertex chosen by position — 'r3': every third lattice vertex (each cell has one), 'k2': every other vertex on a 2×2 grid (some cells stay empty).
 const TRI={
- none:{n:'Empty',s:[]},
+ none:{n:'Mitsugumite',s:[]},
  asanoha:{n:'Asanoha (hemp leaf)',s:ASA},
- y:{n:'Y / three-spoke',s:YY},
- star6:{n:'Six-spoke star',s:[...ASA,...YY]},
+ y:{n:'Tsumisshi-Kikko',s:YY},
+ tsuno:{n:'Tsunoasanoha',s:[0,1,2].map(k=>[V[k],PT(k,.2,.4)])},
+ yaeasa:{n:'Yaeasa',s:[...ASA,...[0,1,2].map(k=>[G,PT(k,1/6,5/12)]),...[0,1,2].flatMap(k=>[[PT(k,.86,.07),PT((k+1)%3,1/6,5/12)],[PT(k,.86,.07),PT((k+2)%3,1/6,5/12)]])]},
+ niyu:{n:'Niyuasanoha',s:[...[0,1,2].map(k=>[G,PT(k,1/6,5/12)]),...[0,1,2].flatMap(k=>[[PT(k,.86,.07),PT((k+1)%3,1/6,5/12)],[PT(k,.86,.07),PT((k+2)%3,1/6,5/12)]])]},
+ shippo:{n:'Shippouasanoha',s:[],arcs:[[0,1],[1,2],[2,0]]},
+ goma:{n:'Goma',s:CHORDS(1/6)},
+ kawari:{n:'Kawarigoma',s:CHORDS(.4)},
+ mikado:{n:'Mikado (Mikadotsunagi)',s:CHORDS(1/3)},
+ sakura:{n:'Sakura',s:[...CORNERS(.25),...[0,1,2].map(k=>[G,PT(k,.75,.125)])]},
+ benten:{n:'Bebten-Kikko',s:[[PT(0,.7,.15),PT(1,.7,.15)],[PT(1,.7,.15),PT(2,.7,.15)],[PT(2,.7,.15),PT(0,.7,.15)],...CORNERS(.25)]},
+ rindo:{n:'Rindo',s:RINDO,pivot:'r3'},
+ // side strips (15° either side of the middle) first, the middle strip from the corner last: it covers their ends,
+ // so each side strip shows from the corner formed by the middle strip and the lattice
+ rindoasa:{n:'Rindo asa-no-ha',s:[...[15,45].map(d=>{const r=d*Math.PI/180,t=Math.sin(r)/Math.sin(2*Math.PI/3-r);return [V[0],mix(V[1],V[2],t)];}),[V[0],mix(V[1],V[2],.5)]],pivot:'r3'},
+ dahlia:{n:'Dahlia',s:[[V[0],DPT],[DPT,DA],[DPT,DB],[DA,DB]],pivot:'r3'},
  alt:{n:'Altitudes',s:ALT},
  inner:{n:'Inner triangle',s:INN},
  innerasa:{n:'Inner triangle + asanoha',s:[...INN,...ASA]},
- full:{n:'Altitudes + inner triangle',s:[...ALT,...INN]},
  thirds:{n:'Thirds grid',s:THIRDS},
- slats:{n:'Slats (rotatable)',s:[1/3,2/3].map(t=>[mix(V[0],V[1],t),mix(V[0],V[2],t)])},
- rindo:{n:'Rindo (approx.: vertex-to-thirds star)',s:[0,1,2].flatMap(k=>{const a=V[(k+1)%3],b=V[(k+2)%3];return [1/3,2/3].map(t=>[V[k],mix(a,b,t)]);})}
+ slats:{n:'Slats (rotatable)',s:[1/3,2/3].map(t=>[mix(V[0],V[1],t),mix(V[0],V[2],t)])}
 };
 const lib=l=>l==='tri'?TRI:SQ;
 
@@ -349,15 +368,80 @@ function clipLen([x1,y1,x2,y2],W,H){
  }
  return (t1-t0)*Math.hypot(dx,dy);
 }
+function cellPts(g){return g.poly||g.pts||[[g.x,g.y],[g.x+g.w,g.y],[g.x+g.w,g.y+g.h],[g.x,g.y+g.h]];}
+// which of a triangle cell's vertices the pattern turns toward (-1 = none, the cell stays empty)
+function pivotOf(g,mode,a){
+ if(!g.k)return 0; // thumbnails and measuring: first vertex
+ const s=S.cell,h=s*SQRT3_2;
+ const lat=g.pts.map(([x,y])=>{if(S.rot)[x,y]=[y,x];const r=Math.round(y/h),k=Math.round(x/(s/2));return [(k-r-1)/2,r];});
+ const m=(v,n)=>((v%n)+n)%n;
+ if(mode==='r3'){const t=m(a,3);return lat.findIndex(([A,B])=>m(A-B,3)===t);}
+ const t=[[0,0],[1,0],[0,1]][m(a,3)];return lat.findIndex(([A,B])=>m(A,2)===t[0]&&m(B,2)===t[1]);
+}
+function triMap(l,id,g,a){ // barycentric → absolute, honouring rotation or pivot
+ const P=lib(l)[id];let j=null;
+ if(P&&P.pivot){j=pivotOf(g,P.pivot,a);if(j<0)return null;}
+ const rot=b=>{if(j!==null)return [b[(3-j)%3],b[(4-j)%3],b[(5-j)%3]];let r=b;for(let i=0;i<a;i++)r=[r[2],r[0],r[1]];return r;};
+ return b=>(b=rot(b),[b[0]*g.pts[0][0]+b[1]*g.pts[1][0]+b[2]*g.pts[2][0],b[0]*g.pts[0][1]+b[1]*g.pts[1][1]+b[2]*g.pts[2][1]]);
+}
 function absSegs(l,id,g,a=0){
  const P=lib(l)[id]; if(!P)return [];
  if(l==='sq')return P.s.map(([x1,y1,x2,y2])=>{let p=[x1,y1],q=[x2,y2];
   for(let i=0;i<a;i++){p=[1-p[1],p[0]];q=[1-q[1],q[0]];}
   return [g.x+p[0]*g.w,g.y+p[1]*g.h,g.x+q[0]*g.w,g.y+q[1]*g.h];});
- const rot=b=>{let r=b;for(let i=0;i<a;i++)r=[r[2],r[0],r[1]];return r;};
- const f=b=>(b=rot(b),[b[0]*g.pts[0][0]+b[1]*g.pts[1][0]+b[2]*g.pts[2][0],b[0]*g.pts[0][1]+b[1]*g.pts[1][1]+b[2]*g.pts[2][1]]);
+ const f=triMap(l,id,g,a);if(!f)return [];
  return P.s.map(([p,q])=>[...f(p),...f(q)]);
 }
+function absArcs(l,id,g,a=0){ // arcs between two cell vertices, bowing into the cell (radius 0.95 × side)
+ const P=lib(l)[id];if(!P||!P.arcs||l!=='tri')return [];
+ const f=triMap(l,id,g,a);if(!f)return [];
+ const c=f([1/3,1/3,1/3]);
+ return P.arcs.map(([i,j])=>{const A=f(V[i]),B=f(V[j]),L=Math.hypot(B[0]-A[0],B[1]-A[1]),R=.95*L,mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
+  let nx=-(B[1]-A[1])/L,ny=(B[0]-A[0])/L;if(nx*(c[0]-mx)+ny*(c[1]-my)>0){nx=-nx;ny=-ny;}
+  const dd=Math.sqrt(R*R-L*L/4),ox=mx+nx*dd,oy=my+ny*dd;
+  let a0=Math.atan2(A[1]-oy,A[0]-ox),a1=Math.atan2(B[1]-oy,B[0]-ox);if(a1-a0>Math.PI)a1-=2*Math.PI;if(a0-a1>Math.PI)a1+=2*Math.PI;
+  return {ox,oy,R,a0,a1,len:R*Math.abs(a1-a0)};});
+}
+function clipPoly(P,C){ // Sutherland–Hodgman against a convex polygon
+ let ar=0;for(let i=0;i<C.length;i++){const p=C[i],q=C[(i+1)%C.length];ar+=p[0]*q[1]-q[0]*p[1];}const sg=ar>0?1:-1;
+ let out=P;
+ for(let i=0;i<C.length&&out.length;i++){const a=C[i],b=C[(i+1)%C.length],side=p=>sg*((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]));
+  const inp=out;out=[];
+  for(let j=0;j<inp.length;j++){const p=inp[j],q=inp[(j+1)%inp.length],dp=side(p),dq=side(q);
+   if(dp>=0)out.push(p);if((dp>=0)!==(dq>=0)){const t=dp/(dp-dq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}}}
+ return out;
+}
+// Strips of one cell as polygons: clipped to the cell, with mitred joints where strips meet inside it.
+function cellPolys(l,id,g,a,w){
+ const poly=cellPts(g),segs=absSegs(l,id,g,a),arcs=absArcs(l,id,g,a),out=[];
+ const sz=Math.hypot(poly[1][0]-poly[0][0],poly[1][1]-poly[0][1]),eps=sz*1e-4;
+ const onEdge=p=>poly.some((A,i)=>{const B=poly[(i+1)%poly.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);return Math.abs((B[0]-A[0])*(p[1]-A[1])-(B[1]-A[1])*(p[0]-A[0]))/L<eps*20;});
+ const S2=segs.map(([x1,y1,x2,y2])=>{const L=Math.hypot(x2-x1,y2-y1);return {A:[x1,y1],B:[x2,y2],L,u:L?[(x2-x1)/L,(y2-y1)/L]:[1,0]};}).filter(q=>q.L>eps);
+ const same=(p,q)=>Math.abs(p[0]-q[0])<eps*5&&Math.abs(p[1]-q[1])<eps*5;
+ let thru=false;
+ const dirsAt=N=>{const D=[];thru=false;for(const q of S2){
+   if(same(q.A,N))D.push(q.u);else if(same(q.B,N))D.push([-q.u[0],-q.u[1]]);
+   else{const t=((N[0]-q.A[0])*q.u[0]+(N[1]-q.A[1])*q.u[1]);const d=Math.abs((N[0]-q.A[0])*q.u[1]-(N[1]-q.A[1])*q.u[0]);
+    if(d<eps*5&&t>eps&&t<q.L-eps){D.push(q.u);D.push([-q.u[0],-q.u[1]]);thru=true;}}}
+  return D;};
+ const end=(N,e)=>{ // returns [rightPt, (tip), leftPt] relative to direction e (pointing into the strip)
+  const m=[-e[1],e[0]],h=w/2,P=(t,sd)=>[N[0]+e[0]*t+m[0]*h*sd,N[1]+e[1]*t+m[1]*h*sd];
+  if(onEdge(N))return [P(-w*2,-1),P(-w*2,1)];
+  let ccw=7,cw=7;
+  for(const d of dirsAt(N)){const cr=e[0]*d[1]-e[1]*d[0],dt=e[0]*d[0]+e[1]*d[1];let ph=Math.atan2(cr,dt);if(Math.abs(ph)<1e-6)continue;if(ph<0)ph+=2*Math.PI;
+   ccw=Math.min(ccw,ph);cw=Math.min(cw,2*Math.PI-ph);}
+  if(ccw>6.5)return [P(0,-1),P(0,1)]; // free end: square cut
+  const tt=ph=>clamp(h/Math.tan(ph/2),-w*1.5,w*4);
+  const r=P(tt(cw),-1),lft=P(tt(ccw),1);
+  return !thru&&ccw<Math.PI-1e-6&&cw<Math.PI-1e-6?[r,N,lft]:[r,lft];}; // butting into a through strip: cut flat at its edge
+ for(const q of S2){const nu=[-q.u[0],-q.u[1]];const ea=end(q.A,q.u),eb=end(q.B,nu);
+  const pg=clipPoly([...ea,...eb],poly);if(pg.length>2)out.push(pg);}
+ for(const c of arcs){const n=Math.max(8,Math.ceil(Math.abs(c.a1-c.a0)*24)),ex=(c.a1>c.a0?1:-1)*w/c.R,o=[],i=[];
+  for(let k=0;k<=n;k++){const t=c.a0-ex+(c.a1-c.a0+2*ex)*k/n,cs=Math.cos(t),sn=Math.sin(t);o.push([c.ox+cs*(c.R+w/2),c.oy+sn*(c.R+w/2)]);i.push([c.ox+cs*(c.R-w/2),c.oy+sn*(c.R-w/2)]);}
+  const pg=clipPoly([...o,...i.reverse()],poly);if(pg.length>2)out.push(pg);}
+ return out;
+}
+const polyStr=pg=>`<polygon points="${pg.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}"/>`;
 
 /* ---------- drawing ---------- */
 function shade(hex,k){
@@ -374,9 +458,9 @@ function strip([x1,y1,x2,y2],w,ext){
 }
 function cellInner(c,S_=S,L=S_.lattice){
  const d=S_.cells[c.k];if(!d||!d.p||d.p==='none')return '';
- const segs=absSegs(L,d.p,c,d.a||0);if(!segs.length)return '';
- const col=woodColor(d.w||S_.strip.wood),w=d.t||S_.strip.width;
- return `<g fill="${col}" stroke="${shade(col,.55)}" stroke-width=".35" stroke-linejoin="round">${segs.map(s=>strip(s,w,w*.5)).join('')}</g>`;
+ const w=d.t||S_.strip.width,pg=cellPolys(L,d.p,c,d.a||0,w);if(!pg.length)return '';
+ const col=woodColor(d.w||S_.strip.wood);
+ return `<g fill="${col}" stroke="${shade(col,.55)}" stroke-width=".35" stroke-linejoin="round">${pg.map(polyStr).join('')}</g>`;
 }
 function render(){
  LAY=layout();const {W,H,cells,lat}=LAY;const f=S.frame.width;
@@ -448,10 +532,11 @@ function renderMats(){
  if(f>0){add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TH,'frame');add(S.frame.wood,f,TH,'frame');}
  for(const l of LAY.lat){const L=clipLen(l,W,H);if(L>1)add(S.grid.wood,S.grid.width,L,'lattice');}
  for(const c of LAY.cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;
-  for(const s of absSegs(S.lattice,d.p,c,d.a||0)){const L=clipLen(s,W,H);if(L>1)add(d.w||S.strip.wood,d.t||S.strip.width,L);}}
+  for(const s of absSegs(S.lattice,d.p,c,d.a||0)){const L=clipLen(s,W,H);if(L>1)add(d.w||S.strip.wood,d.t||S.strip.width,L);}
+  for(const r of absArcs(S.lattice,d.p,c,d.a||0))add(d.w||S.strip.wood,d.t||S.strip.width,r.len,'arc');}
  const rows=[...m.values()].sort((a,b)=>b.len-a.len);
  $('#mats').innerHTML=rows.map(e=>{const w=S.woods.find(x=>x.id===e.wid);
-  return `<div class="mat"><i style="background:${woodColor(e.wid)}"></i><span>${esc(w?w.name:'Unknown wood')} · ${e.label==='frame'?'frame ':''}${e.w} mm${e.label==='lattice'?' lattice':''}</span><b>${e.n} pcs · ${(e.len/1000).toFixed(2)} m</b></div>`;}).join('')||'<div class="hint">Nothing yet.</div>';
+  return `<div class="mat"><i style="background:${woodColor(e.wid)}"></i><span>${esc(w?w.name:'Unknown wood')} · ${e.label==='frame'?'frame ':''}${e.w} mm${e.label==='lattice'?' lattice':e.label==='arc'?' bent (arc)':''}</span><b>${e.n} pcs · ${(e.len/1000).toFixed(2)} m</b></div>`;}).join('')||'<div class="hint">Nothing yet.</div>';
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -459,7 +544,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function woodOpts(withDefault){return (withDefault?'<option value="default">Default</option>':'')+S.woods.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');}
 function thumb(l,id){
  const col='#7a4f26',cs=(l==='sq')?{x:0,y:0,w:100,h:100}:{pts:[[50,0],[0,86.6],[100,86.6]]};
- const segs=absSegs(l,id,cs).map(s=>strip(s,6,3)).join('');
+ const segs=cellPolys(l,id,cs,0,6).map(polyStr).join('');
  const frame=l==='sq'?`<rect x="0" y="0" width="100" height="100" fill="none" stroke="#c4a778" stroke-width="7"/>`:`<polygon points="50,0 0,86.6 100,86.6" fill="none" stroke="#c4a778" stroke-width="7" stroke-linejoin="round"/>`;
  return `<svg viewBox="-6 -6 112 ${l==='sq'?112:99}"><g fill="${col}" stroke="#3d2813" stroke-width=".8">${segs}</g>${frame}</svg>`;
 }
@@ -592,14 +677,16 @@ function applyBrush(d,mir){
  if(B.useT){if(B.t==='default')delete d.t;else d.t=+B.t;}
  if(B.useA){const n=S.lattice==='tri'?3:4,a=mir?(n-B.a)%n:B.a;if(a)d.a=a;else delete d.a;}
 }
-function paintCell(k){
+function paintCell(k,first){
  if(B.tool==='pick'){const d=S.cells[k]||{p:'none'};B.p=d.p||'none';B.w=d.w||'default';B.t=d.t?String(d.t):'default';B.a=d.a||0;B.useA=!!d.a;B.useP=true;B.useW=!!d.w;B.useT=!!d.t;B.tool='paint';syncUI();return;}
- const n=S.lattice==='tri'?3:4;let na=null;
- if(B.tool==='rotate'){const d0=S.cells[k]||{p:'none'};na=((d0.a||0)+1)%n;}
+ const n=S.lattice==='tri'?3:4;let na=null,tool=B.tool;
+ // clicking a cell that already holds the brush's pattern rotates it one step instead
+ if(first&&tool==='paint'&&B.useP&&B.p!=='none'&&(S.cells[k]||{}).p===B.p)tool='rotate';
+ if(tool==='rotate'){const d0=S.cells[k]||{p:'none'};na=((d0.a||0)+1)%n;}
  for(const kk of mirrors(k)){
   const d=S.cells[kk]||(S.cells[kk]={p:'none'}),mir=kk!==k;
-  if(B.tool==='erase'){d.p='none';delete d.w;delete d.t;delete d.a;}
-  else if(B.tool==='rotate'){const a=mir?(n-na)%n:na;if(a)d.a=a;else delete d.a;}
+  if(tool==='erase'){d.p='none';delete d.w;delete d.t;delete d.a;}
+  else if(tool==='rotate'){const a=mir?(n-na)%n:na;if(a)d.a=a;else delete d.a;}
   else applyBrush(d,mir);
   redrawCell(kk);
  }
@@ -622,7 +709,7 @@ const PRESETS={
  checker:{n:'Checker: star / diamond, two woods',f(){const s=defaults();Object.assign(s,{name:'Checker panel',cols:8,rows:8,cell:70});s.frame={width:26,wood:'walnut'};s.grid={width:7,wood:'walnut'};s.strip={width:3.5,wood:'hinoki'};return [s,c=>(c.r+c.c)%2?{p:'diacross',w:'sugi'}:{p:'star',w:'kiri'}];}},
  ranma:{n:'Ranma transom (wide, mirrored)',f(){const s=defaults();Object.assign(s,{name:'Ranma transom',cols:14,rows:4,cell:60});s.frame={width:30,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'sugi'};
   return [s,c=>{const m=Math.min(c.c,13-c.c);return {p:['rays','hemp','diacross','star'][m%4],w:m%2?'kiri':'hinoki'};}];}},
- stars:{n:'Hexagram & inner triangle, dark',f(){const s=defaults();Object.assign(s,{name:'Dark triangles',lattice:'tri',cols:5,rows:10,cell:100});s.bg='glow';s.frame={width:24,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'cherry'};return [s,c=>c.up?{p:'innerasa'}:{p:'star6',w:'kiri'}];}},
+ stars:{n:'Yaeasa & inner triangle, dark',f(){const s=defaults();Object.assign(s,{name:'Dark triangles',lattice:'tri',cols:5,rows:10,cell:100});s.bg='glow';s.frame={width:24,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'cherry'};return [s,c=>c.up?{p:'innerasa'}:{p:'yaeasa',w:'kiri'}];}},
  sampler:{n:'Pattern sampler (square)',f(){const s=defaults();Object.assign(s,{name:'Pattern sampler',cols:4,rows:4,cell:90});s.frame={width:24,wood:'keyaki'};s.grid={width:8,wood:'sugi'};s.strip={width:4,wood:'hinoki'};const ids=Object.keys(SQ);return [s,c=>({p:ids[(c.r*4+c.c+0)%ids.length]})];}}
 };
 function applyPreset(id){
@@ -712,7 +799,7 @@ function init(){
  const svg=$('#svg');let down=false,last=null;
  const hitAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.k;};
  svg.addEventListener('pointerdown',e=>{if(e.button>0)return;const k=hitAt(e);if(!k)return;
-  if(B.tool!=='pick')snapshot();down=true;last=k;try{svg.setPointerCapture(e.pointerId);}catch(_){}paintCell(k);});
+  if(B.tool!=='pick')snapshot();down=true;last=k;try{svg.setPointerCapture(e.pointerId);}catch(_){}paintCell(k,true);});
  svg.addEventListener('pointermove',e=>{if(!down)return;const k=hitAt(e);if(k&&k!==last){last=k;paintCell(k);}});
  const end=()=>{if(!down)return;down=false;last=null;renderMats();$('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;save();};
  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
@@ -732,7 +819,7 @@ function cellOpen(id,w){ // fraction of a cell's area that lets light through (l
  const px=()=>x.getImageData(0,0,cv.width,cv.height).data;let d=px(),area=0,lit=0;
  for(let i=3;i<d.length;i+=4)if(d[i]>127)area++;
  x.save();polyPath(x,poly);x.clip();x.strokeStyle='#000';x.lineWidth=gw;polyPath(x,poly);x.stroke();
- const segs=absSegs(L,id,g,0);if(segs.length){x.lineCap='square';x.lineWidth=w;x.beginPath();for(const [a,b,c,e] of segs){x.moveTo(a,b);x.lineTo(c,e);}x.stroke();}
+ x.fillStyle='#000';for(const pg of cellPolys(L,id,g,0,w)){polyPath(x,pg);x.fill();}
  x.restore();d=px();for(let i=0;i<d.length;i+=4)if(d[i+3]>127&&d[i]>127)lit++;
  const o=area?lit/area:0;OPEN.set(key,o);return o;
 }

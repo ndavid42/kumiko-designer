@@ -5,8 +5,11 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 ## Features
 
 - Square 90° and triangle 60° lattices; the 60° lattice can also be rotated 30° so triangle edges run vertically
-- Square and triangle cell patterns, including asanoha, stars, diamonds, koshi grids and slats, plus approximations of goma and rindō
-- Per-cell rotation, mirror painting (H/V), checker fill, pick and erase tools
+- Square cell patterns: crosses, diamonds, stars, octagons, koshi grids, slats and more
+- Triangle (60°) patterns: Mitsugumite, Asanoha, Tsumisshi-Kikko, Tsunoasanoha, Yaeasa, Niyuasanoha, Shippouasanoha (bent arcs), Goma, Kawarigoma, Mikado (Mikadotsunagi), Sakura, Bebten-Kikko, Rindo, Rindo asa-no-ha and Dahlia, plus altitude, inner-triangle, thirds and slat fills. Their geometry is measured from published kumiko drawings
+- Rindo, Rindo asa-no-ha and Dahlia orient themselves by position so that "Fill all" builds the full flower layout; the Rotate tool shifts which lattice vertices the flowers centre on
+- Strips are clipped to their cell so they never run over the lattice, and strips that meet are mitred (e.g. clean 120° three-way joints); strips that cross simply overlap
+- Per-cell rotation, mirror painting (H/V), checker fill, pick and erase tools; clicking a cell that already has the brush's pattern rotates it one step
 - Separate woods and widths for frame, lattice and infill strips, with an editable stain palette
 - Panel size in mm, dimension lines and a materials list (strip lengths per wood and width)
 - Backlit preview (💡 button or `L`): the panel lit from behind, with lamp brightness, warmth and room-light sliders
