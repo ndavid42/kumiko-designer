@@ -15,7 +15,7 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 
 Open `index.html` in any modern browser. It's a single file with no build step and no dependencies.
 
-To try it online, enable GitHub Pages for this repository (Settings → Pages → Deploy from branch → `main` / root). It will then be served at `https://<your-username>.github.io/<repo-name>/`.
+Or try it online [here](https://ndavid42.github.io/kumiko-designer/).
 
 ## File format
 
