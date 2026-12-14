@@ -61,6 +61,10 @@ button:disabled{opacity:.4;cursor:default}
 #litBar label{display:flex;gap:6px;align-items:center;white-space:nowrap}
 #litBar input[type=range]{width:96px;accent-color:#e8b95a}
 #litBar b{font-weight:600;color:#f3c776;letter-spacing:.04em}
+.pat.off{opacity:.25}
+.pat small{display:block;line-height:1.3;font-size:10px;color:var(--muted);margin-top:2px}
+#picCv{width:100%;border-radius:6px;display:none;background:#222}
+.sec input[type=range]{width:100%;accent-color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2c2723;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.show{opacity:1}
 #drop{position:fixed;inset:0;background:rgba(164,69,44,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;z-index:10}
@@ -134,6 +138,29 @@ button:disabled{opacity:.4;cursor:default}
    <div class="hint">Drag across cells to paint. Brush options only apply where ticked. Checker alternates your brush with the partner pattern (up/down triangles on a 60° lattice).</div>
   </div></details>
 
+  <details open id="picSec"><summary>Picture → kumiko</summary><div class="sec">
+   <div class="row"><label class="btn file">Choose picture…<input type="file" id="picFile" accept="image/*"></label><span class="hint" id="picInfo" style="flex:1">or drop an image anywhere on the page</span></div>
+   <canvas id="picCv"></canvas>
+   <span class="chk"><input type="checkbox" id="picFit" checked><label for="picFit">Match panel shape to the picture (adjusts rows)</label></span>
+   <div class="row tight">
+    <label>Brightness<input type="range" id="picBri" min="-50" max="50" value="0"></label>
+    <label>Contrast<input type="range" id="picCon" min="-50" max="50" value="0"></label>
+   </div>
+   <div class="row">
+    <span class="chk"><input type="checkbox" id="picDith" checked><label for="picDith">dither</label></span>
+    <span class="chk"><input type="checkbox" id="picVary"><label for="picVary">vary strip width</label></span>
+    <span class="chk"><input type="checkbox" id="picInv"><label for="picInv">invert</label></span>
+   </div>
+   <div class="row tight">
+    <span class="chk"><input type="checkbox" id="picStain"><label for="picStain">Stain darkest cells</label></span>
+    <label><select id="picWood"></select></label>
+   </div>
+   <div class="hint">Tones used — % of light each pattern lets through. Click one to leave it out.</div>
+   <div class="pats" id="picPal"></div>
+   <button id="picGo" class="on">Generate from picture</button>
+   <div class="hint">More, smaller cells give more detail (the 60° lattice works especially well). Sliders update the result live; one Ctrl+Z undoes it. Check it with 💡 Backlit.</div>
+  </div></details>
+
   <details><summary>Woods &amp; finish</summary><div class="sec">
    <div class="row tight">
     <label>Frame wood<select id="frameWood"></select></label>
@@ -176,7 +203,7 @@ button:disabled{opacity:.4;cursor:default}
  </div>
 </div>
 <div id="toast"></div>
-<div id="drop">Drop a Kumiko .json file to load it</div>
+<div id="drop">Drop a Kumiko .json file or a picture</div>
 
 <script>
 (()=>{
@@ -459,7 +486,7 @@ function syncUI(){
  $('#partner').innerHTML=Object.entries(lib(L)).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
  if(!lib(L)[B.partner])B.partner='none';$('#partner').value=B.partner;
  if(!lib(L)[B.p])B.p=defaultPat(L);
- syncLit();
+ syncLit();renderPicPal();
  $('#bg').value=S.bg;$('#grain').checked=S.grain;$('#dims').checked=S.dims;
  $('#useP').checked=B.useP;$('#useW').checked=B.useW;$('#useT').checked=B.useT;$('#useA').checked=B.useA;
  $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}</button>`).join('');
@@ -642,6 +669,13 @@ function init(){
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).onclick=()=>{B.tool=t;syncUI();};
  $('#mH').onclick=()=>{B.mh=!B.mh;syncUI();};$('#mV').onclick=()=>{B.mv=!B.mv;syncUI();};
  $('#tLight').onclick=toggleLit;
+ $('#picFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadPic(f);};
+ $('#picGo').onclick=()=>picGenerate(false);
+ let picT;const picLive=()=>{clearTimeout(picT);picT=setTimeout(()=>{if(PIC.img&&PIC.mark===hist.length)picGenerate(true);else picPreview();},140);};
+ for(const id of ['picBri','picCon'])$('#'+id).addEventListener('input',picLive);
+ for(const id of ['picDith','picVary','picInv','picStain','picFit'])$('#'+id).addEventListener('change',picLive);
+ $('#picWood').onchange=e=>{PIC.wood=e.target.value;picLive();};
+ $('#picPal').onclick=e=>{const b=e.target.closest('[data-pp]');if(!b)return;const id=b.dataset.pp;PIC.off.has(id)?PIC.off.delete(id):PIC.off.add(id);renderPicPal();picLive();};
  for(const [id,k] of [['lBright','bright'],['lWarm','warm'],['lRoom','room']])$('#'+id).addEventListener('input',e=>{VIEW[k]=+e.target.value;applyLight();saveV();});
  $('#undo').onclick=undo;$('#redo').onclick=redo;
  $('#fillAll').onclick=()=>fillAll(false);$('#checker').onclick=()=>fillAll(true);
@@ -669,7 +703,7 @@ function init(){
  addEventListener('dragenter',e=>{e.preventDefault();dc++;drop.style.display='flex';});
  addEventListener('dragleave',e=>{dc=Math.max(0,dc-1);if(!dc)drop.style.display='none';});
  addEventListener('dragover',e=>e.preventDefault());
- addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f)loadText(await f.text());});
+ addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f){if(/^image\//.test(f.type))loadPic(f);else loadText(await f.text());}});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
@@ -682,6 +716,108 @@ function init(){
  svg.addEventListener('pointermove',e=>{if(!down)return;const k=hitAt(e);if(k&&k!==last){last=k;paintCell(k);}});
  const end=()=>{if(!down)return;down=false;last=null;renderMats();$('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;save();};
  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+
+/* ---------- picture → kumiko ---------- */
+const PIC={img:null,off:new Set(['slats','hslat']),wood:null,mark:-1};
+const OPEN=new Map();
+function polyPath(x,poly){x.beginPath();poly.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();}
+function cellOpen(id,w){ // fraction of a cell's area that lets light through (lattice + infill strips)
+ const L=S.lattice,gw=S.grid.width,s=S.cell,key=[L,id,w,gw,s].join('|');if(OPEN.has(key))return OPEN.get(key);
+ const h=L==='sq'?s:s*SQRT3_2,R=140,k=R/s;
+ const g=L==='sq'?{x:0,y:0,w:s,h:s,poly:[[0,0],[s,0],[s,s],[0,s]]}:{pts:[[s/2,0],[0,h],[s,h]]},poly=g.poly||g.pts;
+ const cv=document.createElement('canvas');cv.width=R;cv.height=Math.ceil(h*k);
+ const x=cv.getContext('2d',{willReadFrequently:true});x.setTransform(k,0,0,k,0,0);
+ x.fillStyle='#fff';polyPath(x,poly);x.fill();
+ const px=()=>x.getImageData(0,0,cv.width,cv.height).data;let d=px(),area=0,lit=0;
+ for(let i=3;i<d.length;i+=4)if(d[i]>127)area++;
+ x.save();polyPath(x,poly);x.clip();x.strokeStyle='#000';x.lineWidth=gw;polyPath(x,poly);x.stroke();
+ const segs=absSegs(L,id,g,0);if(segs.length){x.lineCap='square';x.lineWidth=w;x.beginPath();for(const [a,b,c,e] of segs){x.moveTo(a,b);x.lineTo(c,e);}x.stroke();}
+ x.restore();d=px();for(let i=0;i<d.length;i+=4)if(d[i+3]>127&&d[i]>127)lit++;
+ const o=area?lit/area:0;OPEN.set(key,o);return o;
+}
+function picTones(){
+ const L=S.lattice,ids=Object.keys(lib(L)).filter(id=>!PIC.off.has(id));
+ const ws=$('#picVary').checked?[2,3,4,5,6,8].filter(w=>w<S.cell*.2):[S.strip.width];
+ const t=[];for(const id of ids)for(const w of (id==='none'?[S.strip.width]:ws))t.push({id,w,q:Math.pow(cellOpen(id,w),1/2.2)});
+ if(t.length<2)return null;
+ const lo=Math.min(...t.map(a=>a.q)),hi=Math.max(...t.map(a=>a.q));if(hi-lo<1e-3)return null;
+ for(const a of t)a.n=(a.q-lo)/(hi-lo);
+ return t.sort((a,b)=>a.n-b.n);
+}
+function picLuma(W,H){ // picture centre-cropped to the panel's shape, as 0..1 brightness
+ const img=PIC.img,sc=360/Math.max(W,H),cw=Math.max(2,Math.round(W*sc)),ch=Math.max(2,Math.round(H*sc));
+ const iw=img.naturalWidth,ih=img.naturalHeight,pr=W/H;let sx=0,sy=0,sw=iw,sh=ih;
+ if(iw/ih>pr){sw=ih*pr;sx=(iw-sw)/2;}else{sh=iw/pr;sy=(ih-sh)/2;}
+ const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d',{willReadFrequently:true});
+ x.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);const d=x.getImageData(0,0,cw,ch).data,lum=new Float32Array(cw*ch);
+ for(let i=0;i<lum.length;i++)lum[i]=(.2126*d[i*4]+.7152*d[i*4+1]+.0722*d[i*4+2])/255;
+ return {lum,cw,ch,sc};
+}
+function picAdjust(vals){ // auto-levels, then brightness / contrast / invert
+ const srt=[...vals].sort((a,b)=>a-b),lo=srt[Math.floor(srt.length*.02)],hi=srt[Math.ceil(srt.length*.98)-1]||1;
+ const g=Math.pow(2,-(+$('#picBri').value)/40),c=Math.pow(2,(+$('#picCon').value)/25),inv=$('#picInv').checked;
+ return vals.map(v=>{v=hi-lo>.02?(v-lo)/(hi-lo):.5;v=clamp(v,0,1);v=Math.pow(v,g);v=clamp(.5+(v-.5)*c,0,1);return inv?1-v:v;});
+}
+function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+function picPreview(){
+ const cv=$('#picCv');if(!PIC.img){cv.style.display='none';return;}
+ const L=layout(),{lum,cw,ch}=picLuma(L.W,L.H),v=picAdjust(Array.from(lum));
+ cv.width=cw;cv.height=ch;const x=cv.getContext('2d'),im=x.createImageData(cw,ch);
+ v.forEach((g,i)=>{const b=Math.round(g*255);im.data[i*4]=b;im.data[i*4+1]=Math.round(b*.93);im.data[i*4+2]=Math.round(b*.8);im.data[i*4+3]=255;});
+ x.putImageData(im,0,0);cv.style.display='block';
+}
+function fitRows(){
+ const ar=PIC.img.naturalWidth/PIC.img.naturalHeight;let best=S.rows,be=1e9;
+ for(let r=1;r<=80;r++){S.rows=r;const l=layout(),e=Math.abs(Math.log(l.W/l.H/ar));if(e<be){be=e;best=r;}}
+ S.rows=best;prune();
+}
+function picGenerate(live){
+ if(!PIC.img)return toast('Choose a picture first');
+ const tones=picTones();if(!tones)return toast('Leave at least two patterns with different density switched on');
+ if(!(live&&PIC.mark===hist.length))snapshot();
+ if($('#picFit').checked)fitRows();
+ LAY=layout();const {W,H,cells}=LAY,{lum,cw,ch,sc}=picLuma(W,H);
+ const raw=cells.map(c=>{const P=c.poly,xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),st=Math.max((x1-x0)/7,1/sc);
+  let sum=0,n=0;
+  for(let y=y0+st/2;y<y1;y+=st)for(let x=x0+st/2;x<x1;x+=st)if(inPoly(x,y,P)){
+   const i=clamp(Math.floor(y*sc),0,ch-1)*cw+clamp(Math.floor(x*sc),0,cw-1);sum+=lum[i];n++;}
+  if(!n){const cx=(x0+x1)/2,cy=(y0+y1)/2;sum=lum[clamp(Math.floor(cy*sc),0,ch-1)*cw+clamp(Math.floor(cx*sc),0,cw-1)];n=1;}
+  return sum/n;});
+ const val=picAdjust(raw),dith=$('#picDith').checked,stain=$('#picStain').checked&&PIC.wood;
+ // process in reading order, spreading each cell's rounding error onto nearby unprocessed cells
+ const cen=cells.map(c=>[c.poly.reduce((a,p)=>a+p[0],0)/c.poly.length,c.poly.reduce((a,p)=>a+p[1],0)/c.poly.length]);
+ const band=S.lattice==='sq'?S.cell:S.cell*.29;
+ const ord=cells.map((_,i)=>i).sort((a,b)=>Math.round(cen[a][1]/band)-Math.round(cen[b][1]/band)||cen[a][0]-cen[b][0]);
+ const rank=new Int32Array(cells.length);ord.forEach((i,r)=>rank[i]=r);
+ const bs=S.cell*1.15,grid=new Map(),bk=(x,y)=>Math.floor(x/bs)+','+Math.floor(y/bs);
+ cen.forEach(([x,y],i)=>{const k=bk(x,y);(grid.get(k)||grid.set(k,[]).get(k)).push(i);});
+ const err=new Float32Array(cells.length);
+ for(const i of ord){
+  const v=clamp(val[i]+err[i],0,1);let best=tones[0];for(const t of tones)if(Math.abs(t.n-v)<Math.abs(best.n-v))best=t;
+  const d={p:best.id};if(best.w!==S.strip.width)d.t=best.w;if(stain&&val[i]<.2)d.w=PIC.wood;
+  S.cells[cells[i].k]=d;
+  if(!dith)continue;
+  const e=(v-best.n)*.9,[cx,cy]=cen[i],gx=Math.floor(cx/bs),gy=Math.floor(cy/bs),nb=[];
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const j of grid.get((gx+a)+','+(gy+b))||[]){
+   if(rank[j]<=rank[i])continue;const dd=Math.hypot(cen[j][0]-cx,cen[j][1]-cy);if(dd<bs)nb.push([j,1/dd]);}
+  const ws=nb.reduce((a,q)=>a+q[1],0);for(const [j,w] of nb)err[j]+=e*w/ws;
+ }
+ render();syncUI();save();picPreview();PIC.mark=hist.length;
+ if(!live)toast(`Generated ${cells.length} cells from the picture — Ctrl+Z undoes it`);
+}
+function renderPicPal(){
+ const L=S.lattice,ids=Object.keys(lib(L)).map(id=>[id,cellOpen(id,S.strip.width)]).sort((a,b)=>b[1]-a[1]);
+ $('#picPal').innerHTML=ids.map(([id,o])=>`<button class="pat${PIC.off.has(id)?' off':''}" data-pp="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}<small>${Math.round(o*100)}%</small></button>`).join('');
+ const dk=[...S.woods].sort((a,b)=>{const l=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11;};return l(a.color)-l(b.color);})[0];
+ if(!S.woods.some(w=>w.id===PIC.wood))PIC.wood=dk&&dk.id;
+ $('#picWood').innerHTML=woodOpts(false);$('#picWood').value=PIC.wood;
+}
+function loadPic(file){
+ const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{PIC.img=img;PIC.mark=-1;$('#picInfo').textContent=`${file.name||'picture'} · ${img.naturalWidth}×${img.naturalHeight}`;$('#picSec').open=true;picPreview();toast('Picture loaded — press Generate');};
+ img.onerror=()=>toast('Could not read that image');img.src=url;
 }
 
 /* ---------- boot ---------- */
