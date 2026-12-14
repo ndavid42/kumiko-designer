@@ -54,6 +54,13 @@ button:disabled{opacity:.4;cursor:default}
 .mat b{font-weight:600;white-space:nowrap}
 .file{position:relative;overflow:hidden;display:inline-block}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.canvas{position:relative;transition:background .5s}
+.stage.lit .canvas{background:#0d0b09}
+#litBar{position:absolute;left:20px;top:20px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 40px);background:rgba(18,15,12,.85);color:#eadcc2;padding:8px 12px;border-radius:10px;font-size:12px;border:1px solid #3a322a}
+.stage.lit #litBar{display:flex}
+#litBar label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+#litBar input[type=range]{width:96px;accent-color:#e8b95a}
+#litBar b{font-weight:600;color:#f3c776;letter-spacing:.04em}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2c2723;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.show{opacity:1}
 #drop{position:fixed;inset:0;background:rgba(164,69,44,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;z-index:10}
@@ -74,12 +81,18 @@ button:disabled{opacity:.4;cursor:default}
    <button id="tPick" title="Copy a cell's pattern into the brush">Pick</button>
    <button id="tRot" title="Click a cell to rotate its pattern">Rotate</button>
    <span class="sp"></span>
+   <button id="tLight" title="Backlit preview: lamp behind the paper (L)">💡 Backlit</button>
    <button id="mH" title="Mirror left-right">⇋ H</button>
    <button id="mV" title="Mirror top-bottom">⇅ V</button>
    <button id="undo" title="Undo (Ctrl+Z)">↶</button>
    <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
   </div>
-  <div class="canvas"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="canvas"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+   <div id="litBar"><b>BACKLIT</b>
+    <label>Lamp<input type="range" id="lBright" min="0" max="100"></label>
+    <label>Warmth<input type="range" id="lWarm" min="0" max="100"></label>
+    <label>Room light<input type="range" id="lRoom" min="0" max="100"></label>
+   </div></div>
  </div>
 
  <div class="side">
@@ -172,6 +185,29 @@ const $=(s,r=document)=>r.querySelector(s);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const f2=n=>Math.round(n*100)/100;
 const SQRT3_2=Math.sqrt(3)/2;
+/* ---------- backlit view (a viewing preference, not part of the design) ---------- */
+const VIEW={lit:false,bright:75,warm:60,room:12};
+try{Object.assign(VIEW,JSON.parse(localStorage.getItem('kumiko.view.v1')||'{}'));}catch(e){}
+const saveV=()=>{try{localStorage.setItem('kumiko.view.v1',JSON.stringify(VIEW));}catch(e){}};
+const mixc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const hexc=c=>'#'+c.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+function lightParams(){
+ const t=VIEW.warm/100,b=VIEW.bright/100,a=VIEW.room/100;
+ const src=mixc([228,238,255],[255,168,80],t);            // lamp colour: daylight -> candle
+ const hot=mixc(src,[255,255,255],.62-.3*t);              // brightest spot on the paper
+ const c0=hot.map(v=>v*Math.min(1,.15+1.15*b)),c2=src.map(v=>v*(.06+.78*b));
+ const c1=mixc(c0,c2,.4);
+ const k=.05+.6*a,tint=[.085,.055,.035].map(v=>v*(1-k)*(.6+.4*b));
+ return {c0:hexc(c0),c1:hexc(c1),c2:hexc(c2),rim:hexc(mixc(src,[255,255,255],.35)),rimO:f2(.08+.32*b),
+  mat:`${f2(k)} 0 0 0 ${tint[0].toFixed(3)} 0 ${f2(k)} 0 0 ${tint[1].toFixed(3)} 0 0 ${f2(k)} 0 ${tint[2].toFixed(3)} 0 0 0 1 0`};
+}
+function applyLight(){
+ if(!VIEW.lit)return;const P=lightParams(),q=s=>document.getElementById(s);
+ [['lamp0','c0'],['lamp1','c1'],['lamp2','c2']].forEach(([id,k])=>q(id)&&q(id).setAttribute('stop-color',P[k]));
+ for(const id of ['litM','litM2'])q(id)&&q(id).setAttribute('values',P.mat);
+ if(q('litRimC')){q('litRimC').setAttribute('flood-color',P.rim);q('litRimC').setAttribute('flood-opacity',P.rimO);}
+ if(q('litEdge')){q('litEdge').setAttribute('stroke',P.rim);q('litEdge').setAttribute('opacity',f2(P.rimO*.6));}
+}
 
 /* ---------- pattern libraries ---------- */
 // Square patterns: segments in unit-cell coordinates [x1,y1,x2,y2]
@@ -321,6 +357,7 @@ function render(){
  const svg=$('#svg');svg.setAttribute('viewBox',`${f2(-pad)} ${f2(-pad)} ${f2(TW+2*pad)} ${f2(TH+2*pad)}`);
  const fc=woodColor(S.frame.wood),gc=woodColor(S.grid.wood),gw=S.grid.width;
  const bg={washi:'url(#paper)',glow:'url(#glow)',dark:'#1b1815',none:null}[S.bg];
+ const lit=VIEW.lit,rb=f2(clamp(Math.min(S.strip.width,gw)*.16,.25,1.4));
  let h=`<defs>
   <clipPath id="clip"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
   <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#faf4e4"/><stop offset="1" stop-color="#eadfc4"/></linearGradient>
@@ -330,15 +367,36 @@ function render(){
    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.08  0 0 0 0 0.02  0 0 0 0.55 -0.2" result="a"/>
    <feComposite in="a" in2="SourceAlpha" operator="in" result="g"/>
    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
-  </filter></defs>`;
- if(bg)h+=`<rect x="${f}" y="${f}" width="${W}" height="${H}" fill="${bg}"/>`;
- h+=`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${f} ${f})" clip-path="url(#clip)">`;
+  </filter>`;
+ if(lit)h+=`
+  <radialGradient id="lamp" cx=".5" cy=".46" r=".78"><stop id="lamp0" offset="0"/><stop id="lamp1" offset=".55"/><stop id="lamp2" offset="1"/></radialGradient>
+  <filter id="washi" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency="0.05 0.08" numOctaves="4" seed="11" result="n"/>
+   <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0 0.05  -0.25 0 0 0 0.13" result="a"/>
+   <feComposite in="a" in2="SourceGraphic" operator="in" result="m"/>
+   <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="m"/></feMerge>
+  </filter>
+  <filter id="litWood" color-interpolation-filters="sRGB">
+   <feColorMatrix id="litM" in="SourceGraphic" type="matrix" result="d"/>
+   <feGaussianBlur in="SourceAlpha" stdDeviation="${rb}" result="b"/>
+   <feComposite in="SourceAlpha" in2="b" operator="arithmetic" k2="1.6" k3="-1.6" result="e"/>
+   <feFlood id="litRimC"/><feComposite in2="e" operator="in" result="rim"/>
+   <feMerge><feMergeNode in="d"/><feMergeNode in="rim"/></feMerge>
+  </filter>
+  <filter id="litDark" color-interpolation-filters="sRGB"><feColorMatrix id="litM2" type="matrix"/></filter>
+  <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${f2(rb*2)}"/></filter>`;
+ h+=`</defs>`;
+ if(lit)h+=`<rect x="${f2(-pad)}" y="${f2(-pad)}" width="${f2(TW+2*pad)}" height="${f2(TH+2*pad)}" fill="#0d0b09"/><rect x="${f}" y="${f}" width="${W}" height="${H}" fill="url(#lamp)" filter="url(#washi)"/>`;
+ else if(bg)h+=`<rect x="${f}" y="${f}" width="${W}" height="${H}" fill="${bg}"/>`;
+ h+=lit?`<g><g filter="url(#litWood)"><g transform="translate(${f} ${f})" clip-path="url(#clip)">`:`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${f} ${f})" clip-path="url(#clip)">`;
  h+=`<g id="cellsLayer">`+cells.map(c=>`<g data-cg="${c.k}">${cellInner(c)}</g>`).join('')+`</g>`;
  h+=`<g fill="${gc}" stroke="${shade(gc,.55)}" stroke-width=".4">${lat.map(l=>strip(l,gw,0)).join('')}</g>`;
- h+=`</g>`;
+ h+=lit?`</g></g>`:`</g>`;
  const ec=shade(fc,.55);
+ if(lit)h+=`<g filter="url(#litDark)">`;
  h+=`<path fill="${fc}" fill-rule="evenodd" stroke="${ec}" stroke-width=".6" d="M0 0H${TW}V${TH}H0Z M${f} ${f}V${f+H}H${f+W}V${f}Z"/>`;
  if(f>0)h+=`<path fill="none" stroke="${ec}" stroke-width=".5" d="M0 0L${f} ${f}M${TW} 0L${f+W} ${f}M0 ${TH}L${f} ${f+H}M${TW} ${TH}L${f+W} ${f+H}"/>`;
+ if(lit){h+=`</g>`;if(f>0)h+=`<rect id="litEdge" x="${f}" y="${f}" width="${W}" height="${H}" fill="none" stroke-width="${f2(Math.max(gw,1)*.6)}" filter="url(#soft)" pointer-events="none"/>`;}
  h+=`</g>`;
  h+=`<g class="hits" transform="translate(${f} ${f})" clip-path="url(#clip)">`+cells.map(c=>`<polygon class="hit" data-k="${c.k}" points="${c.poly.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}"/>`).join('')+`</g>`;
  if(S.dims){const fs=mx*.028,col='#b9ad98';
@@ -347,7 +405,7 @@ function render(){
    <text x="${TW/2}" y="${f2(TH+pad*.45+fs*1.05)}" text-anchor="middle" stroke="none">${f2(TW)} mm</text>
    <path d="M${f2(TW+pad*.45)} 0V${TH}M${f2(TW+pad*.3)} 0H${f2(TW+pad*.6)}M${f2(TW+pad*.3)} ${TH}H${f2(TW+pad*.6)}" fill="none" stroke-width=".8"/>
    <text transform="translate(${f2(TW+pad*.45+fs*1.05)} ${TH/2}) rotate(-90)" text-anchor="middle" stroke="none">${f2(TH)} mm</text></g>`;}
- svg.innerHTML=h;
+ svg.innerHTML=h;applyLight();
  $('#size').textContent=`Panel ${f2(TW)} × ${f2(TH)} mm  (inner ${f2(W)} × ${f2(H)}) · ${cells.length} cells`;
  renderMats();
 }
@@ -378,6 +436,11 @@ function thumb(l,id){
  const frame=l==='sq'?`<rect x="0" y="0" width="100" height="100" fill="none" stroke="#c4a778" stroke-width="7"/>`:`<polygon points="50,0 0,86.6 100,86.6" fill="none" stroke="#c4a778" stroke-width="7" stroke-linejoin="round"/>`;
  return `<svg viewBox="-6 -6 112 ${l==='sq'?112:99}"><g fill="${col}" stroke="#3d2813" stroke-width=".8">${segs}</g>${frame}</svg>`;
 }
+function syncLit(){
+ $('#tLight').classList.toggle('on',VIEW.lit);$('.stage').classList.toggle('lit',VIEW.lit);
+ $('#lBright').value=VIEW.bright;$('#lWarm').value=VIEW.warm;$('#lRoom').value=VIEW.room;
+}
+function toggleLit(){VIEW.lit=!VIEW.lit;saveV();render();syncLit();}
 function syncUI(){
  const L=S.lattice;
  $('#name').value=S.name;
@@ -396,6 +459,7 @@ function syncUI(){
  $('#partner').innerHTML=Object.entries(lib(L)).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
  if(!lib(L)[B.partner])B.partner='none';$('#partner').value=B.partner;
  if(!lib(L)[B.p])B.p=defaultPat(L);
+ syncLit();
  $('#bg').value=S.bg;$('#grain').checked=S.grain;$('#dims').checked=S.dims;
  $('#useP').checked=B.useP;$('#useW').checked=B.useW;$('#useT').checked=B.useT;$('#useA').checked=B.useA;
  $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}</button>`).join('');
@@ -577,6 +641,8 @@ function init(){
  $('#pats').onclick=e=>{const b=e.target.closest('.pat');if(!b)return;B.p=b.dataset.p;B.useP=true;if(B.tool!=='paint')B.tool='paint';syncUI();};
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).onclick=()=>{B.tool=t;syncUI();};
  $('#mH').onclick=()=>{B.mh=!B.mh;syncUI();};$('#mV').onclick=()=>{B.mv=!B.mv;syncUI();};
+ $('#tLight').onclick=toggleLit;
+ for(const [id,k] of [['lBright','bright'],['lWarm','warm'],['lRoom','room']])$('#'+id).addEventListener('input',e=>{VIEW[k]=+e.target.value;applyLight();saveV();});
  $('#undo').onclick=undo;$('#redo').onclick=redo;
  $('#fillAll').onclick=()=>fillAll(false);$('#checker').onclick=()=>fillAll(true);
  // woods palette
@@ -606,7 +672,8 @@ function init(){
  addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f)loadText(await f.text());});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
-  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}});
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='l'){e.preventDefault();toggleLit();}});
  // canvas painting
  const svg=$('#svg');let down=false,last=null;
  const hitAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.k;};
