@@ -2,6 +2,8 @@
 
 A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranma transoms, decorative panels).
 
+![Kumiko Designer](/docs/images/example.png)
+
 ## Features
 
 - Square 90° and triangle 60° lattices; the 60° lattice can also be rotated 30° so triangle edges run vertically
