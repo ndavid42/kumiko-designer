@@ -65,6 +65,16 @@ button:disabled{opacity:.4;cursor:default}
 .pat small{display:block;line-height:1.3;font-size:10px;color:var(--muted);margin-top:2px}
 #picCv{width:100%;border-radius:6px;display:none;background:#222}
 .sec input[type=range]{width:100%;accent-color:var(--accent)}
+.stage{position:relative}
+#v3{position:absolute;inset:0;display:none;flex-direction:column;background:#141210;z-index:5}
+#v3 .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#2c2723;color:#eee}
+#v3 .bar button{background:#3a342f;color:#eee;border-color:#4a433c}
+#v3 .bar button.on{background:var(--accent);border-color:var(--accent)}
+#v3 .bar .chk{color:#ddd}
+#v3 .bar .hint{color:#a99}
+#v3cv{flex:1;min-height:0;position:relative}
+#v3cv canvas{display:block;width:100%;height:100%}
+#v3msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccb;font-size:15px;pointer-events:none}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2c2723;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.show{opacity:1}
 #drop{position:fixed;inset:0;background:rgba(164,69,44,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;z-index:10}
@@ -74,6 +84,7 @@ button:disabled{opacity:.4;cursor:default}
  .toolbar .title{display:none}
 }
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div class="app">
@@ -86,6 +97,7 @@ button:disabled{opacity:.4;cursor:default}
    <button id="tRot" title="Click a cell to rotate its pattern">Rotate</button>
    <span class="sp"></span>
    <button id="tLight" title="Backlit preview: lamp behind the paper (L)">💡 Backlit</button>
+   <button id="t3d" title="3D preview (3)">🧊 3D</button>
    <button id="mH" title="Mirror left-right">⇋ H</button>
    <button id="mV" title="Mirror top-bottom">⇅ V</button>
    <button id="undo" title="Undo (Ctrl+Z)">↶</button>
@@ -97,6 +109,12 @@ button:disabled{opacity:.4;cursor:default}
     <label>Warmth<input type="range" id="lWarm" min="0" max="100"></label>
     <label>Room light<input type="range" id="lRoom" min="0" max="100"></label>
    </div></div>
+  <div id="v3"><div class="bar"><b style="letter-spacing:.04em">3D PREVIEW</b>
+    <button id="v3front">☀ Front light</button><button id="v3back">💡 Backlit</button>
+    <span class="chk"><input type="checkbox" id="v3paper" checked><label for="v3paper">paper</label></span>
+    <button id="v3reset">Reset view</button><span class="hint">drag to orbit · right-drag to pan · wheel to zoom</span>
+    <span class="sp" style="flex:1"></span><button id="v3close">✕ Close</button></div>
+   <div id="v3cv"><div id="v3msg"></div></div></div>
  </div>
 
  <div class="side">
@@ -756,6 +774,8 @@ function init(){
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).onclick=()=>{B.tool=t;syncUI();};
  $('#mH').onclick=()=>{B.mh=!B.mh;syncUI();};$('#mV').onclick=()=>{B.mv=!B.mv;syncUI();};
  $('#tLight').onclick=toggleLit;
+ $('#t3d').onclick=open3D;$('#v3close').onclick=close3D;$('#v3reset').onclick=()=>T3.lib&&frame3D();
+ $('#v3front').onclick=()=>{T3.lit=false;sync3D();};$('#v3back').onclick=()=>{T3.lit=true;sync3D();};$('#v3paper').onchange=()=>T3.lib&&sync3D();
  $('#picFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadPic(f);};
  $('#picGo').onclick=()=>picGenerate(false);
  let picT;const picLive=()=>{clearTimeout(picT);picT=setTimeout(()=>{if(PIC.img&&PIC.mark===hist.length)picGenerate(true);else picPreview();},140);};
@@ -794,7 +814,10 @@ function init(){
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
-  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='l'){e.preventDefault();toggleLit();}});
+  else if(e.key==='Escape'&&T3.on)close3D();
+  else if(T3.on)return;
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='l'){e.preventDefault();toggleLit();}
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='3'){e.preventDefault();open3D();}});
  // canvas painting
  const svg=$('#svg');let down=false,last=null;
  const hitAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.k;};
@@ -906,6 +929,74 @@ function loadPic(file){
  img.onload=()=>{PIC.img=img;PIC.mark=-1;$('#picInfo').textContent=`${file.name||'picture'} · ${img.naturalWidth}×${img.naturalHeight}`;$('#picSec').open=true;picPreview();toast('Picture loaded — press Generate');};
  img.onerror=()=>toast('Could not read that image');img.src=url;
 }
+
+/* ---------- 3D preview (three.js, loaded on first use) ---------- */
+const T3={lib:null,on:false,lit:null};
+function stripPts([x1,y1,x2,y2],w){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<1e-6)return null;const nx=-dy/L*w/2,ny=dx/L*w/2;return [[x1+nx,y1+ny],[x2+nx,y2+ny],[x2-nx,y2-ny],[x1-nx,y1-ny]];}
+async function open3D(){
+ $('#v3').style.display='flex';T3.on=true;$('#v3msg').textContent='';
+ if(!T3.lib){$('#v3msg').textContent='Loading three.js…';
+  try{const THREE=await import('three'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js'),{mergeGeometries}=await import('three/addons/utils/BufferGeometryUtils.js');
+   T3.lib={THREE,OrbitControls,mergeGeometries};init3D();}
+  catch(e){$('#v3msg').textContent='The 3D preview needs an internet connection to load three.js.';return;}
+  $('#v3msg').textContent='';}
+ if(T3.lit===null)T3.lit=VIEW.lit;
+ build3D();sync3D();resize3D();frame3D();loop3D();
+}
+function close3D(){T3.on=false;$('#v3').style.display='none';}
+function init3D(){
+ const {THREE,OrbitControls}=T3.lib,el=$('#v3cv');
+ const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+ r.toneMapping=THREE.ACESFilmicToneMapping;el.appendChild(r.domElement);
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,1,200000),ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;
+ const hemi=new THREE.HemisphereLight(0xfff4e6,0x2a2420,1),key=new THREE.DirectionalLight(0xfff1dc,2.2),back=new THREE.PointLight(0xffc98a,0,0,0);
+ key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-0.0004;scene.add(hemi,key,key.target,back);
+ Object.assign(T3,{r,scene,cam,ctl,hemi,key,back,group:null});
+ new ResizeObserver(resize3D).observe(el);
+}
+function resize3D(){if(!T3.r)return;const el=$('#v3cv'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;T3.r.setSize(w,h,false);T3.cam.aspect=w/h;T3.cam.updateProjectionMatrix();}
+function loop3D(){if(!T3.on||T3.looping)return;T3.looping=true;const tick=()=>{if(!T3.on){T3.looping=false;return;}T3.ctl.update();T3.r.render(T3.scene,T3.cam);requestAnimationFrame(tick);};tick();}
+function build3D(){
+ const {THREE,mergeGeometries}=T3.lib;
+ if(T3.group){T3.scene.remove(T3.group);T3.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}
+ LAY=layout();const {W,H,cells,lat}=LAY,f=S.frame.width,gw=S.grid.width;
+ const DF=Math.max(24,gw*3),DG=DF*.7,DS=DG*.85;T3.depth={DF,DG,DS};  // frame, lattice and infill depths (mm)
+ const rect=[[0,0],[W,0],[W,H],[0,H]],geos=[],col=new THREE.Color();
+ const add=(pts,hex,depth,holes)=>{
+  let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}if(Math.abs(a)<.02)return;
+  const sh=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x-W/2,H/2-y)));
+  if(holes)for(const hp of holes)sh.holes.push(new THREE.Path(hp.map(([x,y])=>new THREE.Vector2(x-W/2,H/2-y))));
+  const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false,curveSegments:1});g.translate(0,0,-depth/2);
+  col.set(hex);const j=1+(Math.random()-.5)*.1,n=g.attributes.position.count,c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){c[i*3]=col.r*j;c[i*3+1]=col.g*j;c[i*3+2]=col.b*j;}g.setAttribute('color',new THREE.BufferAttribute(c,3));geos.push(g);};
+ // lattice
+ for(const l of lat){const p=stripPts(l,gw);if(p){const c=clipPoly(p,rect);if(c.length>2)add(c,woodColor(S.grid.wood),DG);}}
+ // infill
+ for(const c of cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;const w=d.t||S.strip.width,hex=woodColor(d.w||S.strip.wood);
+  for(const pg of cellPolys(S.lattice,d.p,c,d.a||0,w)){const q=clipPoly(pg,rect);if(q.length>2)add(q,hex,DS);}}
+ // frame
+ if(f>0)add([[-f,-f],[W+f,-f],[W+f,H+f],[-f,H+f]],woodColor(S.frame.wood),DF,[[[0,0],[0,H],[W,H],[W,0]]]);
+ const group=new THREE.Group();
+ if(geos.length){const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0}));m.castShadow=m.receiveShadow=true;group.add(m);}
+ const paper=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshStandardMaterial({color:0xf3ead6,roughness:.95,emissive:0xffd29a,emissiveIntensity:0,side:THREE.DoubleSide}));
+ paper.position.z=-DG/2-.6;paper.receiveShadow=true;group.add(paper);T3.paper=paper;
+ T3.scene.add(group);T3.group=group;T3.size=Math.max(W+2*f,H+2*f);
+ const k=T3.key,R=T3.size;k.position.set(-R*.6,R*.8,R*1.4);k.target.position.set(0,0,0);
+ Object.assign(k.shadow.camera,{left:-R*.8,right:R*.8,top:R*.8,bottom:-R*.8,near:1,far:R*5});k.shadow.camera.updateProjectionMatrix();
+ T3.back.position.set(0,0,-R*.6);
+}
+function sync3D(){
+ const {THREE}=T3.lib,lit=T3.lit,paperOn=$('#v3paper').checked;
+ $('#v3front').classList.toggle('on',!lit);$('#v3back').classList.toggle('on',lit);
+ T3.paper.visible=paperOn;
+ T3.hemi.intensity=lit?.12:1;T3.key.intensity=lit?.25:2.2;
+ T3.paper.material.emissiveIntensity=lit&&paperOn?1.6:0;T3.paper.material.color.set(lit?0xb8a888:0xf3ead6);
+ T3.back.intensity=lit&&!paperOn?T3.size*T3.size*4:0;
+ T3.scene.background=new THREE.Color(lit?0x0b0908:0x2a2522);
+ T3.r.toneMappingExposure=lit?1.15:1;
+}
+function frame3D(){const R=T3.size,d=R*1.75;T3.cam.position.set(R*.32,R*.12,d);T3.ctl.target.set(0,0,0);T3.ctl.update();}
 
 /* ---------- boot ---------- */
 (function boot(){
