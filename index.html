@@ -14,7 +14,23 @@ body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:va
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#2c2723;color:#eee}
 .toolbar .title{font-weight:600;letter-spacing:.04em;margin-right:6px}
 .toolbar .sp{flex:1}
-.canvas{flex:1;min-height:0;padding:10px;display:flex}
+.toolbar .ver{font-size:11px;color:#a89a88;margin:1px 10px 0 -2px;font-variant-numeric:tabular-nums}
+#tools{position:absolute;right:20px;bottom:20px;display:flex;flex-direction:column;gap:4px;padding:5px;background:rgba(44,39,35,.92);border:1px solid #4a433c;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:2}
+#tools button{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid transparent;color:#e6dccb;border-radius:8px}
+#tools button:hover{background:#4a433c}
+#tools button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#tools svg{width:22px;height:22px}
+.wpick{position:relative}
+.wpick>.wbtn{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:5px 8px;color:var(--ink);background:#fff;border:1px solid #cfc3ab;border-radius:6px}
+.wpick>.wbtn::after{content:"▾";margin-left:auto;color:var(--muted)}
+.wpick>.wbtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wlist{display:none;position:absolute;left:0;right:0;top:calc(100% + 3px);min-width:190px;max-height:300px;overflow:auto;background:#fff;border:1px solid #cfc3ab;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:4px;z-index:6}
+.wpick.open .wlist{display:block}
+.wlist button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;border:0;border-radius:6px;padding:5px 6px;background:transparent;color:var(--ink);font-size:13px}
+.wlist button:hover,.wlist button:focus-visible{background:#f3e9d4}
+.wlist button.sel{background:#efe2c8;font-weight:600}
+.sw{width:30px;height:18px;flex:none;border-radius:4px;border:1px solid rgba(0,0,0,.28);background-image:repeating-linear-gradient(97deg,rgba(60,30,10,.16) 0 1px,transparent 1px 4px,rgba(60,30,10,.08) 4px 5px,transparent 5px 9px),linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.1))}
+.canvas{flex:1;min-height:0;padding:10px 66px 10px 10px;display:flex}
 #svg{width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
 .hit{fill:rgba(0,0,0,0.001)}
 .hit:hover{fill:rgba(255,255,255,.28);stroke:#d6452c;stroke-width:1.2}
@@ -85,6 +101,8 @@ button:disabled{opacity:.4;cursor:default}
  .app{grid-template-columns:1fr;grid-template-rows:52% 48%}
  .side{border-left:0;border-top:1px solid #000}
  .toolbar .title{display:none}
+ #tools{right:10px;bottom:10px}
+ #tools button{width:34px;height:34px}
 }
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -93,11 +111,7 @@ button:disabled{opacity:.4;cursor:default}
 <div class="app">
  <div class="stage">
   <div class="toolbar">
-   <span class="title">KUMIKO</span>
-   <button id="tPaint" class="on" title="Paint patterns">Paint</button>
-   <button id="tErase" title="Clear a cell">Erase</button>
-   <button id="tPick" title="Copy a cell's pattern into the brush">Pick</button>
-   <button id="tRot" title="Click a cell to rotate its pattern">Rotate</button>
+   <span class="title">KUMIKO</span><span class="ver" id="ver" title="Kumiko Designer version"></span>
    <span class="sp"></span>
    <button id="tLight" title="Backlit preview: lamp behind the paper (L)">💡 Backlit</button>
    <button id="t3d" title="3D preview (3)">🧊 3D</button>
@@ -111,6 +125,12 @@ button:disabled{opacity:.4;cursor:default}
     <label>Lamp<input type="range" id="lBright" min="0" max="100"></label>
     <label>Warmth<input type="range" id="lWarm" min="0" max="100"></label>
     <label>Room light<input type="range" id="lRoom" min="0" max="100"></label>
+   </div>
+   <div id="tools" role="toolbar" aria-label="Tools">
+    <button id="tPaint" class="on" title="Paint patterns (B)" aria-label="Paint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8l-2.8-2.8z"/><path d="M8.2 13a3.2 3.2 0 0 0-3.3 3.3c0 1.6-1 2.6-2.4 3.2 1 .9 2.6 1.4 4.1 1.4a4.1 4.1 0 0 0 4.4-4.1z"/></svg></button>
+    <button id="tErase" title="Erase: clear a cell (E)" aria-label="Erase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h13"/><path d="M3.6 14.6 13.8 4.4a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L10 19.8a2 2 0 0 1-1.4.6H7.4a2 2 0 0 1-1.4-.6l-2.4-2.4a2 2 0 0 1 0-2.8z"/><path d="m9 9 6 6"/></svg></button>
+    <button id="tPick" title="Pick: copy a cell's pattern into the brush (I)" aria-label="Pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z"/></svg></button>
+    <button id="tRot" title="Rotate: click a cell to turn its pattern (R)" aria-label="Rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
    </div></div>
   <div id="v3"><div class="bar"><b style="letter-spacing:.04em">3D PREVIEW</b>
     <button id="v3front">☀ Front light</button><button id="v3back">💡 Backlit</button>
@@ -161,28 +181,6 @@ button:disabled{opacity:.4;cursor:default}
    <div class="hint">Drag across cells to paint. Brush options only apply where ticked. Checker alternates your brush with the partner pattern (up/down triangles on a 60° lattice).</div>
   </div></details>
 
-  <details open id="picSec"><summary>Picture → kumiko</summary><div class="sec">
-   <div class="row"><label class="btn file">Choose picture…<input type="file" id="picFile" accept="image/*"></label><span class="hint" id="picInfo" style="flex:1">or drop an image anywhere on the page</span></div>
-   <canvas id="picCv"></canvas>
-   <span class="chk"><input type="checkbox" id="picFit" checked><label for="picFit">Match panel shape to the picture (adjusts rows)</label></span>
-   <div class="row tight">
-    <label>Brightness<input type="range" id="picBri" min="-50" max="50" value="0"></label>
-    <label>Contrast<input type="range" id="picCon" min="-50" max="50" value="0"></label>
-   </div>
-   <div class="row">
-    <span class="chk"><input type="checkbox" id="picDith" checked><label for="picDith">dither</label></span>
-    <span class="chk"><input type="checkbox" id="picVary"><label for="picVary">vary strip width</label></span>
-    <span class="chk"><input type="checkbox" id="picInv"><label for="picInv">invert</label></span>
-   </div>
-   <div class="row tight">
-    <span class="chk"><input type="checkbox" id="picStain"><label for="picStain">Stain darkest cells</label></span>
-    <label><select id="picWood"></select></label>
-   </div>
-   <div class="hint">Tones used — % of light each pattern lets through. Click one to leave it out.</div>
-   <div class="pats" id="picPal"></div>
-   <button id="picGo" class="on">Generate from picture</button>
-   <div class="hint">More, smaller cells give more detail (the 60° lattice works especially well). Sliders update the result live; one Ctrl+Z undoes it. Check it with 💡 Backlit.</div>
-  </div></details>
 
   <details><summary>Woods &amp; finish</summary><div class="sec">
    <div class="row tight">
@@ -205,6 +203,29 @@ button:disabled{opacity:.4;cursor:default}
     <span class="chk"><input type="checkbox" id="grain"><label for="grain">wood grain</label></span>
     <span class="chk"><input type="checkbox" id="dims"><label for="dims">dimensions</label></span>
    </div>
+  </div></details>
+
+  <details open id="picSec"><summary>Picture → kumiko</summary><div class="sec">
+   <div class="row"><label class="btn file">Choose picture…<input type="file" id="picFile" accept="image/*"></label><span class="hint" id="picInfo" style="flex:1">or drop an image anywhere on the page</span></div>
+   <canvas id="picCv"></canvas>
+   <span class="chk"><input type="checkbox" id="picFit" checked><label for="picFit">Match panel shape to the picture (adjusts rows)</label></span>
+   <div class="row tight">
+    <label>Brightness<input type="range" id="picBri" min="-50" max="50" value="0"></label>
+    <label>Contrast<input type="range" id="picCon" min="-50" max="50" value="0"></label>
+   </div>
+   <div class="row">
+    <span class="chk"><input type="checkbox" id="picDith" checked><label for="picDith">dither</label></span>
+    <span class="chk"><input type="checkbox" id="picVary"><label for="picVary">vary strip width</label></span>
+    <span class="chk"><input type="checkbox" id="picInv"><label for="picInv">invert</label></span>
+   </div>
+   <div class="row tight">
+    <span class="chk"><input type="checkbox" id="picStain"><label for="picStain">Stain darkest cells</label></span>
+    <label><select id="picWood"></select></label>
+   </div>
+   <div class="hint">Tones used — % of light each pattern lets through. Click one to leave it out.</div>
+   <div class="pats" id="picPal"></div>
+   <button id="picGo" class="on">Generate from picture</button>
+   <div class="hint">More, smaller cells give more detail (the 60° lattice works especially well). Sliders update the result live; one Ctrl+Z undoes it. Check it with 💡 Backlit.</div>
   </div></details>
 
   <details open><summary>Save &amp; load</summary><div class="sec">
@@ -233,6 +254,7 @@ button:disabled{opacity:.4;cursor:default}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const VERSION='1.1.0'; // bump on each release; shown next to the title
 const f2=n=>Math.round(n*100)/100;
 const SQRT3_2=Math.sqrt(3)/2;
 /* ---------- backlit view (a viewing preference, not part of the design) ---------- */
@@ -571,6 +593,26 @@ function renderMats(){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---------- UI sync ---------- */
+// Wood dropdowns: the native <select> keeps the value; a swatch list is drawn over it.
+const WOOD_SELECTS=['bWood','frameWood','gridWood','stripWood','picWood'];
+const pickColor=id=>woodColor(id==='default'?S.strip.wood:id);
+function woodLabel(id){if(id==='default'){const w=S.woods.find(x=>x.id===S.strip.wood);return 'Default'+(w?': '+w.name:'');}const w=S.woods.find(x=>x.id===id);return w?w.name:id;}
+function refreshWoodPicks(){
+ for(const sid of WOOD_SELECTS){const sel=$('#'+sid);if(!sel)continue;
+  let wp=sel.previousElementSibling;
+  if(!wp||!wp.classList.contains('wpick')){wp=document.createElement('div');wp.className='wpick';
+   wp.innerHTML='<button type="button" class="wbtn" aria-haspopup="listbox"><i class="sw"></i><span></span></button><div class="wlist" role="listbox"></div>';
+   sel.before(wp);sel.hidden=true;
+   wp.querySelector('.wbtn').onclick=e=>{e.preventDefault();const o=!wp.classList.contains('open');closeWoodPicks();if(o){wp.classList.add('open');(wp.querySelector('.wlist .sel')||wp.querySelector('.wlist button')).focus();}};
+   wp.querySelector('.wlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();closeWoodPicks();
+    if(sel.value!==b.dataset.v){sel.value=b.dataset.v;sel.dispatchEvent(new Event('change'));}refreshWoodPicks();wp.querySelector('.wbtn').focus();};}
+  const v=sel.value,opts=[...sel.options].map(o=>o.value);
+  wp.querySelector('.wbtn .sw').style.backgroundColor=pickColor(v);
+  wp.querySelector('.wbtn span').textContent=woodLabel(v);
+  wp.querySelector('.wlist').innerHTML=opts.map(o=>`<button type="button" role="option" data-v="${esc(o)}" class="${o===v?'sel':''}"><i class="sw" style="background-color:${esc(pickColor(o))}"></i>${esc(woodLabel(o))}</button>`).join('');
+ }
+}
+function closeWoodPicks(){document.querySelectorAll('.wpick.open').forEach(w=>w.classList.remove('open'));}
 function woodOpts(withDefault){return (withDefault?'<option value="default">Default</option>':'')+S.woods.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');}
 function thumb(l,id){
  const col='#7a4f26',cs=(l==='sq')?{x:0,y:0,w:100,h:100}:{pts:[[50,0],[0,86.6],[100,86.6]]};
@@ -611,6 +653,7 @@ function syncUI(){
  $('#mH').classList.toggle('on',B.mh);$('#mV').classList.toggle('on',B.mv);
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).classList.toggle('on',B.tool===t);
  $('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;
+ refreshWoodPicks();
 }
 
 /* ---------- history / persistence ---------- */
@@ -827,13 +870,17 @@ function init(){
  addEventListener('dragenter',e=>{e.preventDefault();dc++;drop.style.display='flex';});
  addEventListener('dragleave',e=>{dc=Math.max(0,dc-1);if(!dc)drop.style.display='none';});
  addEventListener('dragover',e=>e.preventDefault());
+ addEventListener('pointerdown',e=>{if(!e.target.closest('.wpick'))closeWoodPicks();});
+ $('#ver').textContent='v'+VERSION;
  addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f){if(/^image\//.test(f.type))loadPic(f);else loadText(await f.text());}});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+  else if(e.key==='Escape'&&document.querySelector('.wpick.open'))closeWoodPicks();
   else if(e.key==='Escape'&&T3.on)close3D();
   else if(T3.on)return;
   else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='l'){e.preventDefault();toggleLit();}
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&({b:1,e:1,i:1,r:1})[e.key.toLowerCase()]){e.preventDefault();B.tool={b:'paint',e:'erase',i:'pick',r:'rotate'}[e.key.toLowerCase()];syncUI();}
   else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='3'){e.preventDefault();open3D();}});
  // canvas painting
  const svg=$('#svg');let down=false,last=null;
@@ -939,7 +986,7 @@ function renderPicPal(){
  $('#picPal').innerHTML=ids.map(([id,o])=>`<button class="pat${PIC.off.has(id)?' off':''}" data-pp="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}<small>${Math.round(o*100)}%</small></button>`).join('');
  const dk=[...S.woods].sort((a,b)=>{const l=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11;};return l(a.color)-l(b.color);})[0];
  if(!S.woods.some(w=>w.id===PIC.wood))PIC.wood=dk&&dk.id;
- $('#picWood').innerHTML=woodOpts(false);$('#picWood').value=PIC.wood;
+ $('#picWood').innerHTML=woodOpts(false);$('#picWood').value=PIC.wood;refreshWoodPicks();
 }
 function loadPic(file){
  const url=URL.createObjectURL(file),img=new Image();
