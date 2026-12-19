@@ -345,7 +345,7 @@ let S, LAY, hist=[], fut=[];
 const B={tool:'paint',p:'star',w:'hinoki',t:'default',a:0,useA:false,useP:true,useW:false,useT:false,partner:'none',mh:false,mv:false};
 
 function defaults(){
- return {format:'kumiko-designer',version:1,name:'Untitled panel',lattice:'sq',rot:false,cols:6,rows:10,cell:60,
+ return {format:'kumiko-designer',version:1,name:'Untitled panel',lattice:'tri',rot:false,cols:9,rows:6,cell:70,
   frame:{width:24,wood:'keyaki'},grid:{width:8,wood:'hinoki'},strip:{width:4,wood:'sugi'},
   depth:{frame:30,grid:20,strip:17},bg:'washi',grain:true,dims:true,woods:WOODS.map(w=>({...w})),cells:{}};
 }
@@ -735,14 +735,14 @@ function fillAll(partnerMode){
 
 /* ---------- presets ---------- */
 const PRESETS={
- shoji:{n:'Classic shoji (plain koshi)',f(){const s=defaults();Object.assign(s,{name:'Shoji screen',cols:5,rows:12,cell:60});s.frame={width:28,wood:'hinoki'};s.grid={width:7,wood:'hinoki'};s.strip.wood='hinoki';return [s,()=>'none'];}},
- shojig3:{n:'Shoji with fine 3×3 koshi',f(){const s=defaults();Object.assign(s,{name:'Fine koshi shoji',cols:4,rows:9,cell:90});s.frame={width:30,wood:'hinoki'};s.grid={width:8,wood:'hinoki'};s.strip={width:3,wood:'hinoki'};return [s,()=>'g3'];}},
+ shoji:{n:'Classic shoji (plain koshi)',f(){const s=defaults();Object.assign(s,{lattice:'sq',name:'Shoji screen',cols:5,rows:12,cell:60});s.frame={width:28,wood:'hinoki'};s.grid={width:7,wood:'hinoki'};s.strip.wood='hinoki';return [s,()=>'none'];}},
+ shojig3:{n:'Shoji with fine 3×3 koshi',f(){const s=defaults();Object.assign(s,{lattice:'sq',name:'Fine koshi shoji',cols:4,rows:9,cell:90});s.frame={width:30,wood:'hinoki'};s.grid={width:8,wood:'hinoki'};s.strip={width:3,wood:'hinoki'};return [s,()=>'g3'];}},
  asanoha:{n:'Asanoha panel (60° lattice)',f(){const s=defaults();Object.assign(s,{name:'Asanoha panel',lattice:'tri',cols:6,rows:12,cell:90});s.frame={width:26,wood:'keyaki'};s.grid={width:5,wood:'sugi'};s.strip={width:3,wood:'hinoki'};return [s,()=>'asanoha'];}},
- checker:{n:'Checker: star / diamond, two woods',f(){const s=defaults();Object.assign(s,{name:'Checker panel',cols:8,rows:8,cell:70});s.frame={width:26,wood:'walnut'};s.grid={width:7,wood:'walnut'};s.strip={width:3.5,wood:'hinoki'};return [s,c=>(c.r+c.c)%2?{p:'diacross',w:'sugi'}:{p:'star',w:'kiri'}];}},
- ranma:{n:'Ranma transom (wide, mirrored)',f(){const s=defaults();Object.assign(s,{name:'Ranma transom',cols:14,rows:4,cell:60});s.frame={width:30,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'sugi'};
+ checker:{n:'Checker: star / diamond, two woods',f(){const s=defaults();Object.assign(s,{lattice:'sq',name:'Checker panel',cols:8,rows:8,cell:70});s.frame={width:26,wood:'walnut'};s.grid={width:7,wood:'walnut'};s.strip={width:3.5,wood:'hinoki'};return [s,c=>(c.r+c.c)%2?{p:'diacross',w:'sugi'}:{p:'star',w:'kiri'}];}},
+ ranma:{n:'Ranma transom (wide, mirrored)',f(){const s=defaults();Object.assign(s,{lattice:'sq',name:'Ranma transom',cols:14,rows:4,cell:60});s.frame={width:30,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'sugi'};
   return [s,c=>{const m=Math.min(c.c,13-c.c);return {p:['rays','hemp','diacross','star'][m%4],w:m%2?'kiri':'hinoki'};}];}},
  stars:{n:'Yaeasa & inner triangle, dark',f(){const s=defaults();Object.assign(s,{name:'Dark triangles',lattice:'tri',cols:5,rows:10,cell:100});s.bg='glow';s.frame={width:24,wood:'kuro'};s.grid={width:6,wood:'kuro'};s.strip={width:3,wood:'cherry'};return [s,c=>c.up?{p:'innerasa'}:{p:'yaeasa',w:'kiri'}];}},
- sampler:{n:'Pattern sampler (square)',f(){const s=defaults();Object.assign(s,{name:'Pattern sampler',cols:4,rows:4,cell:90});s.frame={width:24,wood:'keyaki'};s.grid={width:8,wood:'sugi'};s.strip={width:4,wood:'hinoki'};const ids=Object.keys(SQ);return [s,c=>({p:ids[(c.r*4+c.c+0)%ids.length]})];}}
+ sampler:{n:'Pattern sampler (square)',f(){const s=defaults();Object.assign(s,{lattice:'sq',name:'Pattern sampler',cols:4,rows:4,cell:90});s.frame={width:24,wood:'keyaki'};s.grid={width:8,wood:'sugi'};s.strip={width:4,wood:'hinoki'};const ids=Object.keys(SQ);return [s,c=>({p:ids[(c.r*4+c.c+0)%ids.length]})];}}
 };
 function applyPreset(id){
  const P=PRESETS[id];if(!P)return;
@@ -752,7 +752,7 @@ function applyPreset(id){
  full();toast('Loaded preset: '+P.n);
 }
 function newBlank(){
- snapshot();S=defaults();LAY=layout();for(const c of LAY.cells)S.cells[c.k]={p:'none'};B.p='star';full();
+ snapshot();S=defaults();LAY=layout();for(const c of LAY.cells)S.cells[c.k]={p:'none'};B.p=defaultPat(S.lattice);full();
 }
 
 /* ---------- events ---------- */
@@ -1039,8 +1039,8 @@ function frame3D(){const R=T3.size,d=R*1.75;T3.cam.near=R*.02;T3.cam.far=R*30;T3
  let loaded=false;
  try{const t=localStorage.getItem('kumiko.designer.v1');if(t){normalize(JSON.parse(t));loaded=true;}}catch(e){}
  if(!loaded){S=defaults();LAY=layout();
-  for(const c of LAY.cells)S.cells[c.k]={p:(c.r+c.c)%2?'diacross':'star'};}
- B.p='star';init();render();syncUI();
+  for(const c of LAY.cells)S.cells[c.k]={p:defaultPat(S.lattice)};}
+ B.p=S.lattice==='tri'?defaultPat('tri'):'star';init();render();syncUI();
  window.__kumiko={get S(){return S;},normalize,jsonText,applyPreset,svgString,layout:()=>LAY,B,paintCell,mutate,fillAll,undo,redo,loadText,setLat:l=>$(l==='tri'?'#latTri':'#latSq').click()};
 })();
 })();

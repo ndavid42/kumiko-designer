@@ -1,0 +1,13 @@
+# Checks GitHub for a newer version and pulls it (started by kumiko-autodeploy.timer).
+# Install: see deploy/README.md. Replace YOURUSER with your login name.
+[Unit]
+Description=Kumiko Designer auto-deploy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=YOURUSER
+WorkingDirectory=/home/YOURUSER/kumiko-designer
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/YOURUSER/kumiko-designer/deploy/autodeploy.sh
