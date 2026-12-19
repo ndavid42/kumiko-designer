@@ -270,7 +270,7 @@ button:disabled{opacity:.4;cursor:default}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const VERSION='1.2.0'; // bump on each release; shown next to the title
+const VERSION='1.2.1'; // bump on each release; shown next to the title
 const f2=n=>Math.round(n*100)/100;
 const SQRT3_2=Math.sqrt(3)/2;
 /* ---------- backlit view (a viewing preference, not part of the design) ---------- */
@@ -532,13 +532,16 @@ function cellInner(c,S_=S,L=S_.lattice){
 }
 function render(){
  LAY=layout();const {W,H,cells,lat}=LAY;const f=S.frame.width;
- const TW=W+2*f,TH=H+2*f,mx=Math.max(TW,TH),pad=S.dims?mx*.07:mx*.02;
+ // The frame's inner edge stands where a lattice strip's inner edge would (half a lattice width in from the
+ // outermost lattice line), so cells along the frame look and join exactly like cells inside the lattice.
+ const g2=S.grid.width/2,o=f-g2,IW=W-2*g2,IH=H-2*g2;
+ const TW=IW+2*f,TH=IH+2*f,mx=Math.max(TW,TH),pad=S.dims?mx*.07:mx*.02;
  const svg=$('#svg');svg.setAttribute('viewBox',`${f2(-pad)} ${f2(-pad)} ${f2(TW+2*pad)} ${f2(TH+2*pad)}`);
  const fc=woodColor(S.frame.wood),gc=woodColor(S.grid.wood),gw=S.grid.width;
  const bg={washi:'url(#paper)',glow:'url(#glow)',dark:'#1b1815',none:null}[S.bg];
  const lit=VIEW.lit,rb=f2(clamp(Math.min(S.strip.width,gw)*.16,.25,1.4));
  let h=`<defs>
-  <clipPath id="clip"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
+  <clipPath id="clip"><rect x="${g2}" y="${g2}" width="${IW}" height="${IH}"/></clipPath>
   <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#faf4e4"/><stop offset="1" stop-color="#eadfc4"/></linearGradient>
   <radialGradient id="glow"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#e8b95a"/></radialGradient>
   <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
@@ -565,19 +568,19 @@ function render(){
   <filter id="litDark" color-interpolation-filters="sRGB"><feColorMatrix id="litM2" type="matrix"/></filter>
   <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${f2(rb*2)}"/></filter>`;
  h+=`</defs>`;
- if(lit)h+=`<rect x="${f2(-pad)}" y="${f2(-pad)}" width="${f2(TW+2*pad)}" height="${f2(TH+2*pad)}" fill="#0d0b09"/><rect x="${f}" y="${f}" width="${W}" height="${H}" fill="url(#lamp)" filter="url(#washi)"/>`;
- else if(bg)h+=`<rect x="${f}" y="${f}" width="${W}" height="${H}" fill="${bg}"/>`;
- h+=lit?`<g><g filter="url(#litWood)"><g transform="translate(${f} ${f})" clip-path="url(#clip)">`:`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${f} ${f})" clip-path="url(#clip)">`;
+ if(lit)h+=`<rect x="${f2(-pad)}" y="${f2(-pad)}" width="${f2(TW+2*pad)}" height="${f2(TH+2*pad)}" fill="#0d0b09"/><rect x="${f}" y="${f}" width="${IW}" height="${IH}" fill="url(#lamp)" filter="url(#washi)"/>`;
+ else if(bg)h+=`<rect x="${f}" y="${f}" width="${IW}" height="${IH}" fill="${bg}"/>`;
+ h+=lit?`<g><g filter="url(#litWood)"><g transform="translate(${o} ${o})" clip-path="url(#clip)">`:`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${o} ${o})" clip-path="url(#clip)">`;
  h+=`<g id="cellsLayer">`+cells.map(c=>`<g data-cg="${c.k}">${cellInner(c)}</g>`).join('')+`</g>`;
  h+=`<g fill="${gc}" stroke="${shade(gc,.55)}" stroke-width=".4">${lat.map(l=>strip(l,gw,gw)).join('')}</g>`;
  h+=lit?`</g></g>`:`</g>`;
  const ec=shade(fc,.55);
  if(lit)h+=`<g filter="url(#litDark)">`;
- h+=`<path fill="${fc}" fill-rule="evenodd" stroke="${ec}" stroke-width=".6" d="M0 0H${TW}V${TH}H0Z M${f} ${f}V${f+H}H${f+W}V${f}Z"/>`;
- if(f>0)h+=`<path fill="none" stroke="${ec}" stroke-width=".5" d="M0 0L${f} ${f}M${TW} 0L${f+W} ${f}M0 ${TH}L${f} ${f+H}M${TW} ${TH}L${f+W} ${f+H}"/>`;
- if(lit){h+=`</g>`;if(f>0)h+=`<rect id="litEdge" x="${f}" y="${f}" width="${W}" height="${H}" fill="none" stroke-width="${f2(Math.max(gw,1)*.6)}" filter="url(#soft)" pointer-events="none"/>`;}
+ h+=`<path fill="${fc}" fill-rule="evenodd" stroke="${ec}" stroke-width=".6" d="M0 0H${TW}V${TH}H0Z M${f} ${f}V${TH-f}H${TW-f}V${f}Z"/>`;
+ if(f>0)h+=`<path fill="none" stroke="${ec}" stroke-width=".5" d="M0 0L${f} ${f}M${TW} 0L${TW-f} ${f}M0 ${TH}L${f} ${TH-f}M${TW} ${TH}L${TW-f} ${TH-f}"/>`;
+ if(lit){h+=`</g>`;if(f>0)h+=`<rect id="litEdge" x="${f}" y="${f}" width="${IW}" height="${IH}" fill="none" stroke-width="${f2(Math.max(gw,1)*.6)}" filter="url(#soft)" pointer-events="none"/>`;}
  h+=`</g>`;
- h+=`<g class="hits" transform="translate(${f} ${f})" clip-path="url(#clip)">`+cells.map(c=>`<polygon class="hit" data-k="${c.k}" points="${c.poly.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}"/>`).join('')+`</g>`;
+ h+=`<g class="hits" transform="translate(${o} ${o})" clip-path="url(#clip)">`+cells.map(c=>`<polygon class="hit" data-k="${c.k}" points="${c.poly.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}"/>`).join('')+`</g>`;
  if(S.dims){const fs=mx*.028,col='#b9ad98';
   h+=`<g class="dim" fill="${col}" stroke="${col}" font-family="system-ui,sans-serif" font-size="${f2(fs)}">
    <path d="M0 ${f2(TH+pad*.45)}H${TW}M0 ${f2(TH+pad*.3)}V${f2(TH+pad*.6)}M${TW} ${f2(TH+pad*.3)}V${f2(TH+pad*.6)}" fill="none" stroke-width=".8"/>
@@ -585,7 +588,7 @@ function render(){
    <path d="M${f2(TW+pad*.45)} 0V${TH}M${f2(TW+pad*.3)} 0H${f2(TW+pad*.6)}M${f2(TW+pad*.3)} ${TH}H${f2(TW+pad*.6)}" fill="none" stroke-width=".8"/>
    <text transform="translate(${f2(TW+pad*.45+fs*1.05)} ${TH/2}) rotate(-90)" text-anchor="middle" stroke="none">${f2(TH)} mm</text></g>`;}
  svg.innerHTML=h;applyLight();
- $('#size').textContent=`Panel ${f2(TW)} × ${f2(TH)} mm  (inner ${f2(W)} × ${f2(H)}) · ${cells.length} cells`;
+ $('#size').textContent=`Panel ${f2(TW)} × ${f2(TH)} mm  (opening ${f2(IW)} × ${f2(IH)}) · ${cells.length} cells`;
  renderMats();
 }
 function redrawCell(k){
@@ -596,7 +599,7 @@ function redrawCell(k){
 function renderMats(){
  const m=new Map();
  const add=(wid,w,len,label)=>{const key=wid+'|'+w+'|'+(label||'');let e=m.get(key);if(!e){e={wid,w,len:0,n:0,label};m.set(key,e);}e.len+=len;e.n++;};
- const {W,H}=LAY,f=S.frame.width,TW=W+2*f,TH=H+2*f;
+ const {W,H}=LAY,f=S.frame.width,TW=W-S.grid.width+2*f,TH=H-S.grid.width+2*f;
  if(f>0){add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TW,'frame');add(S.frame.wood,f,TH,'frame');add(S.frame.wood,f,TH,'frame');}
  for(const l of LAY.lat){const L=clipLen(l,W,H);if(L>1)add(S.grid.wood,S.grid.width,L,'lattice');}
  for(const c of LAY.cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;
@@ -1058,7 +1061,7 @@ function build3D(){
  if(T3.group){T3.scene.remove(T3.group);T3.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}
  LAY=layout();const {W,H,cells,lat}=LAY,f=S.frame.width,gw=S.grid.width;
  const DF=S.depth.frame,DG=S.depth.grid,DS=S.depth.strip;  // frame, lattice and infill depths (mm)
- const rect=[[0,0],[W,0],[W,H],[0,H]],geos=[],col=new THREE.Color();let nth=0;
+ const g2=gw/2,rect=[[g2,g2],[W-g2,g2],[W-g2,H-g2],[g2,H-g2]],geos=[],col=new THREE.Color();let nth=0;
  const add=(pts,hex,depth,holes)=>{
   let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}if(Math.abs(a)<.02)return;
   const sh=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x-W/2,H/2-y)));
@@ -1074,7 +1077,7 @@ function build3D(){
   const inner=insetPoly(cellPts(c),gw/2);
   for(const pg of cellPolys(S.lattice,d.p,c,d.a||0,w,gw)){const q=clipPoly(clipPoly(pg,inner),rect);if(q.length>2)add(q,hex,DS);}}
  // frame
- if(f>0)add([[-f,-f],[W+f,-f],[W+f,H+f],[-f,H+f]],woodColor(S.frame.wood),DF,[[[0,0],[0,H],[W,H],[W,0]]]);
+ if(f>0)add([[g2-f,g2-f],[W-g2+f,g2-f],[W-g2+f,H-g2+f],[g2-f,H-g2+f]],woodColor(S.frame.wood),DF,[[[g2,g2],[g2,H-g2],[W-g2,H-g2],[W-g2,g2]]]);
  const group=new THREE.Group();
  if(geos.length){const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0}));m.castShadow=m.receiveShadow=true;group.add(m);T3.wood=m;}else T3.wood=null;
