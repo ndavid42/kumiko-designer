@@ -1,6 +1,6 @@
 # Self-hosting on the Pi (ndavid.eu/kumiko)
 
-Kumiko Designer is one static `index.html`, so the Pi only needs a git checkout that your
+Kumiko Designer is a static site (`index.html` plus its `css/` and `js/` files), so the Pi only needs a git checkout that your
 web server (Express `express.static` or nginx `alias`) serves at `/kumiko/`. These files keep
 that checkout in step with GitHub: every five minutes a systemd timer checks `main`, and if
 there is a newer commit it fast-forwards. No build and no restart are needed.
@@ -27,5 +27,5 @@ If the clone lives somewhere else, edit the two paths in the service file before
 
 ## Cloudflare cache
 
-Cloudflare may keep serving the old `index.html` for a while after an update. Add a Cache
+Cloudflare may keep serving the old files for a while after an update. Add a Cache
 Rule for `ndavid.eu/kumiko*` with *Bypass cache*, or purge the cache after a release.
