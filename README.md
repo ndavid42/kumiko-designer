@@ -27,7 +27,7 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 
 Open `index.html` in any modern browser. It's a single file with no build step. The only dependency is three.js for the 3D preview, loaded from a CDN the first time you open it, so that view needs an internet connection; everything else works offline.
 
-Or try it online [here](https://ndavid42.github.io/kumiko-designer/).
+Or try it online [here](https://ndavid.eu/kumiko).
 
 ## File format
 
