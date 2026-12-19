@@ -36,3 +36,9 @@ Designs are saved as JSON with `"format": "kumiko-designer"`. Each cell stores i
 ---
 
 *Built with the help of Claude (Anthropic)*
+
+## Accessibility
+
+The page passes an automated axe-core scan (WCAG 2.1 AA rules) with every section open and in the Save & load dialog. All controls work from the keyboard, including the wood lists (arrow keys, Enter, Esc). Painting single cells on the canvas still needs a mouse or touch; Fill all, Checker and Picture → kumiko are the keyboard routes.
+
+The favicon (`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) and the share image (`og.jpg`, 1200 × 630) sit next to `index.html`. The Open Graph tags point to `https://ndavid.eu/kumiko/`.

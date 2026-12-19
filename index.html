@@ -4,15 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kumiko Designer</title>
+<meta name="description" content="Design Japanese kumiko lattice panels in your browser. Paint patterns on square or 60° lattices, preview them backlit or in 3D, and get a cutting list.">
+<meta name="theme-color" content="#2c2723">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kumiko Designer">
+<meta property="og:title" content="Kumiko Designer">
+<meta property="og:description" content="Design Japanese kumiko lattice panels. Paint patterns, preview them backlit or in 3D, and get a cutting list.">
+<meta property="og:url" content="https://ndavid.eu/kumiko/">
+<meta property="og:image" content="https://ndavid.eu/kumiko/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kumiko Designer: a framed asanoha (hemp leaf) kumiko panel next to the app name">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-:root{--bg:#1f1c19;--panel:#f5f0e6;--ink:#2b2520;--muted:#7b7164;--line:#ddd2bf;--accent:#a4452c;--card:#fffaf0}
+:root{--bg:#1f1c19;--panel:#f5f0e6;--ink:#2b2520;--muted:#685e52;--line:#ddd2bf;--accent:#a4452c;--card:#fffaf0}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 370px;height:100vh;height:100dvh}
 .stage{display:flex;flex-direction:column;min-height:0;min-width:0}
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#2c2723;color:#eee}
-.toolbar .title{font-weight:600;letter-spacing:.04em;margin-right:6px}
+.toolbar .title{font-size:inherit;margin:0 6px 0 0;font-weight:600;letter-spacing:.04em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid #e0873a;outline-offset:2px}
 .toolbar .sp{flex:1}
 .fileBtns{display:flex;gap:2px;margin-right:4px}
 .toolbar button.ico{width:34px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border-color:transparent}
@@ -119,9 +136,9 @@ button:disabled{opacity:.4;cursor:default}
 </head>
 <body>
 <div class="app">
- <div class="stage">
+ <main class="stage">
   <div class="toolbar">
-   <span class="title">KUMIKO</span><span class="ver" id="ver" title="Kumiko Designer version"></span>
+   <h1 class="title">KUMIKO <span class="sr">Designer</span></h1><span class="ver" id="ver" title="Kumiko Designer version"></span>
    <span class="fileBtns">
     <button id="fNew" class="ico" title="New blank panel (undo with Ctrl+Z)" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>
     <button id="fOpen" class="ico" title="Open a .json design (Ctrl+O)" aria-label="Open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/><path d="M3 7v11a1 1 0 0 0 1 1h13.5a1 1 0 0 0 1-.8L20.8 11a1 1 0 0 0-1-1.2H7.2a1 1 0 0 0-1 .8L4 19"/></svg></button>
@@ -136,7 +153,7 @@ button:disabled{opacity:.4;cursor:default}
    <button id="undo" title="Undo (Ctrl+Z)">↶</button>
    <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
   </div>
-  <div class="canvas"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="canvas"><svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Panel preview. Paint cells with the mouse or touch; Fill all, Checker and Picture → kumiko work from the keyboard."></svg>
    <div id="litBar"><b>BACKLIT</b>
     <label>Lamp<input type="range" id="lBright" min="0" max="100"></label>
     <label>Warmth<input type="range" id="lWarm" min="0" max="100"></label>
@@ -156,9 +173,9 @@ button:disabled{opacity:.4;cursor:default}
     <button id="v3stl" title="Binary STL in millimetres (wood only)">⬇ STL</button><button id="v3glb" title="GLB with colours, millimetre scale (wood and paper)">⬇ GLB</button><span class="hint">drag to orbit · right-drag to pan · wheel to zoom</span>
     <span class="sp" style="flex:1"></span><button id="v3close">✕ Close</button></div>
    <div id="v3cv"><div id="v3msg"></div></div></div>
- </div>
+ </main>
 
- <div class="side">
+ <aside class="side" aria-label="Design settings">
   <details open><summary>Panel</summary><div class="sec">
    <label class="hint" style="display:grid;gap:2px">Name<input type="text" id="name"></label>
    <div class="seg"><button id="latSq">Square 90°</button><button id="latTri">Triangle 60°</button></div>
@@ -192,7 +209,7 @@ button:disabled{opacity:.4;cursor:default}
    <div class="row">
     <button id="fillAll">Fill all</button>
     <button id="checker">Checker with:</button>
-    <select id="partner" style="flex:1"></select>
+    <select id="partner" style="flex:1" aria-label="Checker partner pattern"></select>
    </div>
    <div class="hint">Drag across cells to paint. Brush options only apply where ticked. Checker alternates your brush with the partner pattern (up/down triangles on a 60° lattice).</div>
   </div></details>
@@ -249,7 +266,7 @@ button:disabled{opacity:.4;cursor:default}
    <div id="mats" style="display:grid;gap:6px"></div>
    <div class="hint">Visible-face lengths along strip centre-lines. No joint depth or waste allowance.</div>
   </div></details>
- </div>
+ </aside>
 </div>
 <dialog id="fileDlg" aria-labelledby="fileDlgT"><div class="dlgHead"><b id="fileDlgT">Save &amp; load</b><button id="fileDlgX" class="x" title="Close (Esc)" aria-label="Close">✕</button></div><div class="sec">
    <div class="row">
@@ -262,7 +279,7 @@ button:disabled{opacity:.4;cursor:default}
    <div class="row"><button id="loadTxt">Load from text</button><button id="reset">New blank panel</button></div>
    <div class="hint">You can also drag a .json file onto the page. Your work is autosaved in this browser when storage is available — export to keep a copy.</div>
   </div></dialog>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="drop">Drop a Kumiko .json file or a picture</div>
 
 <script>
@@ -270,7 +287,7 @@ button:disabled{opacity:.4;cursor:default}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const VERSION='1.2.1'; // bump on each release; shown next to the title
+const VERSION='1.3.0'; // bump on each release; shown next to the title
 const f2=n=>Math.round(n*100)/100;
 const SQRT3_2=Math.sqrt(3)/2;
 /* ---------- backlit view (a viewing preference, not part of the design) ---------- */
@@ -620,18 +637,22 @@ function refreshWoodPicks(){
  for(const sid of WOOD_SELECTS){const sel=$('#'+sid);if(!sel)continue;
   let wp=sel.previousElementSibling;
   if(!wp||!wp.classList.contains('wpick')){wp=document.createElement('div');wp.className='wpick';
-   wp.innerHTML='<button type="button" class="wbtn" aria-haspopup="listbox"><i class="sw"></i><span></span></button><div class="wlist" role="listbox"></div>';
+   wp.innerHTML='<button type="button" class="wbtn" aria-haspopup="listbox" aria-expanded="false"><i class="sw"></i><span></span></button><div class="wlist" role="listbox"></div>';
    sel.before(wp);sel.hidden=true;
-   wp.querySelector('.wbtn').onclick=e=>{e.preventDefault();const o=!wp.classList.contains('open');closeWoodPicks();if(o){wp.classList.add('open');(wp.querySelector('.wlist .sel')||wp.querySelector('.wlist button')).focus();}};
+   wp.querySelector('.wbtn').onclick=e=>{e.preventDefault();const o=!wp.classList.contains('open');closeWoodPicks();if(o){wp.classList.add('open');wp.querySelector('.wbtn').setAttribute('aria-expanded','true');(wp.querySelector('.wlist .sel')||wp.querySelector('.wlist button')).focus();}};
    wp.querySelector('.wlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();closeWoodPicks();
     if(sel.value!==b.dataset.v){sel.value=b.dataset.v;sel.dispatchEvent(new Event('change'));}refreshWoodPicks();wp.querySelector('.wbtn').focus();};}
   const v=sel.value,opts=[...sel.options].map(o=>o.value);
   wp.querySelector('.wbtn .sw').style.backgroundColor=pickColor(v);
   wp.querySelector('.wbtn span').textContent=woodLabel(v);
-  wp.querySelector('.wlist').innerHTML=opts.map(o=>`<button type="button" role="option" data-v="${esc(o)}" class="${o===v?'sel':''}"><i class="sw" style="background-color:${esc(pickColor(o))}"></i>${esc(woodLabel(o))}</button>`).join('');
+  wp.querySelector('.wlist').innerHTML=opts.map(o=>`<button type="button" role="option" aria-selected="${o===v}" data-v="${esc(o)}" class="${o===v?'sel':''}"><i class="sw" style="background-color:${esc(pickColor(o))}"></i>${esc(woodLabel(o))}</button>`).join('');
  }
 }
-function closeWoodPicks(){document.querySelectorAll('.wpick.open').forEach(w=>w.classList.remove('open'));}
+function closeWoodPicks(){document.querySelectorAll('.wpick.open').forEach(w=>{w.classList.remove('open');w.querySelector('.wbtn').setAttribute('aria-expanded','false');});}
+// arrow keys move through an open wood list
+addEventListener('keydown',e=>{const wl=e.target.closest&&e.target.closest('.wlist');if(!wl||!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key))return;e.preventDefault();
+ const bs=[...wl.querySelectorAll('button')],i=bs.indexOf(e.target);
+ const j={ArrowDown:Math.min(bs.length-1,i+1),ArrowUp:Math.max(0,i-1),Home:0,End:bs.length-1}[e.key];bs[j].focus();});
 function woodOpts(withDefault){return (withDefault?'<option value="default">Default</option>':'')+S.woods.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');}
 function thumb(l,id){
  const col='#7a4f26',cs=(l==='sq')?{x:0,y:0,w:100,h:100}:{pts:[[50,0],[0,86.6],[100,86.6]]};
@@ -666,10 +687,11 @@ function syncUI(){
  $('#dF').value=S.depth.frame;$('#dG').value=S.depth.grid;$('#dS').value=S.depth.strip;
  $('#bg').value=S.bg;$('#grain').checked=S.grain;$('#dims').checked=S.dims;
  $('#useP').checked=B.useP;$('#useW').checked=B.useW;$('#useT').checked=B.useT;$('#useA').checked=B.useA;
- $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}">${thumb(L,id)}</button>`).join('');
+ $('#pats').innerHTML=Object.keys(lib(L)).map(id=>`<button class="pat${id===B.p?' on':''}" data-p="${id}" title="${esc(lib(L)[id].n)}" aria-label="${esc(lib(L)[id].n)}" aria-pressed="${id===B.p}">${thumb(L,id)}</button>`).join('');
  $('#patName').textContent='Brush: '+lib(L)[B.p].n;
- $('#woods').innerHTML=S.woods.map((w,i)=>`<div class="wrow"><input type="color" value="${w.color}" data-wi="${i}" data-f="color"><input type="text" value="${esc(w.name)}" data-wi="${i}" data-f="name"><button data-wdel="${i}" title="Remove">✕</button></div>`).join('');
+ $('#woods').innerHTML=S.woods.map((w,i)=>`<div class="wrow"><input type="color" value="${w.color}" data-wi="${i}" data-f="color" aria-label="Colour of ${esc(w.name)}"><input type="text" value="${esc(w.name)}" data-wi="${i}" data-f="name" aria-label="Name of wood ${i+1}"><button data-wdel="${i}" title="Remove ${esc(w.name)}" aria-label="Remove ${esc(w.name)}">✕</button></div>`).join('');
  $('#mH').classList.toggle('on',B.mh);$('#mV').classList.toggle('on',B.mv);
+ document.querySelectorAll('.toolbar button,#tools button,.seg button').forEach(b=>{if(!b.classList.contains('ico')&&b.id!=='undo'&&b.id!=='redo')b.setAttribute('aria-pressed',b.classList.contains('on'));});
  for(const [id,t] of [['tPaint','paint'],['tErase','erase'],['tPick','pick'],['tRot','rotate']])$('#'+id).classList.toggle('on',B.tool===t);
  $('#undo').disabled=!hist.length;$('#redo').disabled=!fut.length;
  refreshWoodPicks();
@@ -718,7 +740,7 @@ function loadText(t){
 const slug=()=>(S.name||'kumiko').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'kumiko';
 const jsonText=()=>JSON.stringify(S,null,1);
 function svgString(){
- const el=$('#svg').cloneNode(true);el.querySelectorAll('.hits').forEach(n=>n.remove());
+ const el=$('#svg').cloneNode(true);el.querySelectorAll('.hits').forEach(n=>n.remove());el.removeAttribute('role');el.removeAttribute('aria-label');
  const vb=el.getAttribute('viewBox').split(' ').map(Number);
  el.setAttribute('xmlns','http://www.w3.org/2000/svg');
  el.setAttribute('width',Math.round(vb[2]*2));el.setAttribute('height',Math.round(vb[3]*2));
