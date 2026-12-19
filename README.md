@@ -13,7 +13,7 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 - Strips are clipped to their cell so they never run over the lattice, and strips that meet are mitred (e.g. clean 120° three-way joints); strips that cross simply overlap
 - Per-cell rotation, mirror painting (H/V), checker fill; paint, erase, pick and rotate tools in the floating palette at the bottom right of the canvas (shortcuts B, E, I, R). Clicking a cell that already has the brush's pattern rotates it one step
 - Wood dropdowns show a colour swatch for each wood
-- The version number is shown next to the title. Bump `VERSION` in `index.html` with each release
+- The version number is shown next to the title. Bump `VERSION` in `js/app.js` with each release
 - Separate woods and widths for frame, lattice and infill strips, with an editable stain palette
 - Panel size in mm, dimension lines and a materials list (strip lengths per wood and width)
 - Backlit preview (💡 button or `L`): the panel lit from behind, with lamp brightness, warmth and room-light sliders
@@ -25,7 +25,7 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 
 ## Usage
 
-Open `index.html` in any modern browser. It's a single file with no build step. The only dependency is three.js for the 3D preview, loaded from a CDN the first time you open it, so that view needs an internet connection; everything else works offline.
+Open `index.html` in any modern browser. There is no build step: `index.html` holds the markup, `css/style.css` the styles, `js/app.js` the app and `js/i18n.js` the Hungarian texts. The only dependency is three.js for the 3D preview, loaded from a CDN the first time you open it, so that view needs an internet connection; everything else works offline.
 
 Or try it online [here](https://ndavid.eu/kumiko).
 
@@ -36,6 +36,10 @@ Designs are saved as JSON with `"format": "kumiko-designer"`. Each cell stores i
 ---
 
 *Built with the help of Claude (Anthropic)*
+
+## Languages
+
+English and Hungarian. The flag switch in the top bar changes the language; the first visit follows the browser's language and the choice is remembered after that. English is the source text in the code; to add or change a Hungarian text, edit `HU` (exact strings) or `HU_RX` (strings with numbers or names in them) in `js/i18n.js`.
 
 ## Accessibility
 
