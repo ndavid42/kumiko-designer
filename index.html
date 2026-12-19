@@ -14,6 +14,15 @@ body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:va
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#2c2723;color:#eee}
 .toolbar .title{font-weight:600;letter-spacing:.04em;margin-right:6px}
 .toolbar .sp{flex:1}
+.fileBtns{display:flex;gap:2px;margin-right:4px}
+.toolbar button.ico{width:34px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border-color:transparent}
+.toolbar button.ico:hover{background:#4a433c}
+.toolbar button.ico svg{width:20px;height:20px}
+#fileDlg{width:min(440px,calc(100vw - 24px));padding:0;border:1px solid #cfc3ab;border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+#fileDlg::backdrop{background:rgba(15,12,10,.55)}
+#fileDlg .dlgHead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;font-size:15px}
+#fileDlg .x{border:0;background:transparent;font-size:16px;padding:4px 8px;color:var(--muted)}
+#fileDlg .x:hover{background:#f3e9d4;color:var(--ink)}
 .toolbar .ver{font-size:11px;color:#a89a88;margin:1px 10px 0 -2px;font-variant-numeric:tabular-nums}
 #tools{position:absolute;right:20px;bottom:20px;display:flex;flex-direction:column;gap:4px;padding:5px;background:rgba(44,39,35,.92);border:1px solid #4a433c;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:2}
 #tools button{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid transparent;color:#e6dccb;border-radius:8px}
@@ -69,6 +78,7 @@ button:disabled{opacity:.4;cursor:default}
 .mat span{flex:1}
 .mat b{font-weight:600;white-space:nowrap}
 .file{position:relative;overflow:hidden;display:inline-block}
+.row>label.btn{flex:none;min-width:0;display:inline-block;font-size:inherit;color:var(--ink)}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .canvas{position:relative;transition:background .5s}
 .stage.lit .canvas{background:#0d0b09}
@@ -112,6 +122,12 @@ button:disabled{opacity:.4;cursor:default}
  <div class="stage">
   <div class="toolbar">
    <span class="title">KUMIKO</span><span class="ver" id="ver" title="Kumiko Designer version"></span>
+   <span class="fileBtns">
+    <button id="fNew" class="ico" title="New blank panel (undo with Ctrl+Z)" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>
+    <button id="fOpen" class="ico" title="Open a .json design (Ctrl+O)" aria-label="Open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/><path d="M3 7v11a1 1 0 0 0 1 1h13.5a1 1 0 0 0 1-.8L20.8 11a1 1 0 0 0-1-1.2H7.2a1 1 0 0 0-1 .8L4 19"/></svg></button>
+    <button id="fSave" class="ico" title="Save as .json (Ctrl+S)" aria-label="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" transform="translate(0 0)"/><path d="M8 3v5h7V3"/><rect x="8" y="13" width="8" height="5" rx="1"/></svg></button>
+    <button id="fMore" class="ico" title="Save &amp; load: export SVG/PNG, copy or paste JSON" aria-label="Save and load options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+   </span>
    <span class="sp"></span>
    <button id="tLight" title="Backlit preview: lamp behind the paper (L)">💡 Backlit</button>
    <button id="t3d" title="3D preview (3)">🧊 3D</button>
@@ -228,7 +244,14 @@ button:disabled{opacity:.4;cursor:default}
    <div class="hint">More, smaller cells give more detail (the 60° lattice works especially well). Sliders update the result live; one Ctrl+Z undoes it. Check it with 💡 Backlit.</div>
   </div></details>
 
-  <details open><summary>Save &amp; load</summary><div class="sec">
+
+  <details><summary>Materials</summary><div class="sec">
+   <div id="mats" style="display:grid;gap:6px"></div>
+   <div class="hint">Visible-face lengths along strip centre-lines. No joint depth or waste allowance.</div>
+  </div></details>
+ </div>
+</div>
+<dialog id="fileDlg" aria-labelledby="fileDlgT"><div class="dlgHead"><b id="fileDlgT">Save &amp; load</b><button id="fileDlgX" class="x" title="Close (Esc)" aria-label="Close">✕</button></div><div class="sec">
    <div class="row">
     <button id="dlJson">Export .json</button>
     <label class="btn file">Import…<input type="file" id="file" accept=".json,.kumiko,application/json"></label>
@@ -238,14 +261,7 @@ button:disabled{opacity:.4;cursor:default}
    <textarea id="io" placeholder="Paste exported JSON here, then press Load from text. Copy JSON also fills this box."></textarea>
    <div class="row"><button id="loadTxt">Load from text</button><button id="reset">New blank panel</button></div>
    <div class="hint">You can also drag a .json file onto the page. Your work is autosaved in this browser when storage is available — export to keep a copy.</div>
-  </div></details>
-
-  <details><summary>Materials</summary><div class="sec">
-   <div id="mats" style="display:grid;gap:6px"></div>
-   <div class="hint">Visible-face lengths along strip centre-lines. No joint depth or waste allowance.</div>
-  </div></details>
- </div>
-</div>
+  </div></dialog>
 <div id="toast"></div>
 <div id="drop">Drop a Kumiko .json file or a picture</div>
 
@@ -254,7 +270,7 @@ button:disabled{opacity:.4;cursor:default}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const VERSION='1.1.0'; // bump on each release; shown next to the title
+const VERSION='1.2.0'; // bump on each release; shown next to the title
 const f2=n=>Math.round(n*100)/100;
 const SQRT3_2=Math.sqrt(3)/2;
 /* ---------- backlit view (a viewing preference, not part of the design) ---------- */
@@ -553,7 +569,7 @@ function render(){
  else if(bg)h+=`<rect x="${f}" y="${f}" width="${W}" height="${H}" fill="${bg}"/>`;
  h+=lit?`<g><g filter="url(#litWood)"><g transform="translate(${f} ${f})" clip-path="url(#clip)">`:`<g${S.grain?' filter="url(#grain)"':''}><g transform="translate(${f} ${f})" clip-path="url(#clip)">`;
  h+=`<g id="cellsLayer">`+cells.map(c=>`<g data-cg="${c.k}">${cellInner(c)}</g>`).join('')+`</g>`;
- h+=`<g fill="${gc}" stroke="${shade(gc,.55)}" stroke-width=".4">${lat.map(l=>strip(l,gw,0)).join('')}</g>`;
+ h+=`<g fill="${gc}" stroke="${shade(gc,.55)}" stroke-width=".4">${lat.map(l=>strip(l,gw,gw)).join('')}</g>`;
  h+=lit?`</g></g>`:`</g>`;
  const ec=shade(fc,.55);
  if(lit)h+=`<g filter="url(#litDark)">`;
@@ -863,9 +879,16 @@ function init(){
  $('#cpJson').onclick=async()=>{const t=jsonText();$('#io').value=t;toast(await copyText(t)?'JSON copied':'Select the text box and copy it');};
  $('#dlSvg').onclick=()=>saveBlob(slug()+'.svg',new Blob([svgString()],{type:'image/svg+xml'}));
  $('#dlPng').onclick=async()=>{try{saveBlob(slug()+'.png',await pngBlob());}catch(e){toast('PNG export failed: '+e.message);}};
- $('#loadTxt').onclick=()=>{const t=$('#io').value.trim();if(!t)return toast('Paste JSON first');loadText(t);};
- $('#reset').onclick=newBlank;
- $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadText(await f.text());};
+ $('#loadTxt').onclick=()=>{const t=$('#io').value.trim();if(!t)return toast('Paste JSON first');loadText(t);$('#fileDlg').close();};
+ $('#reset').onclick=()=>{newBlank();$('#fileDlg').close();};
+ const dlg=$('#fileDlg');
+ $('#fNew').onclick=()=>{newBlank();toast('New blank panel. Ctrl+Z brings the old one back');};
+ $('#fOpen').onclick=()=>$('#file').click();
+ $('#fSave').onclick=()=>$('#dlJson').click();
+ $('#fMore').onclick=()=>dlg.showModal();
+ $('#fileDlgX').onclick=()=>dlg.close();
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){$('#fileDlg').close();loadText(await f.text());}};
  const drop=$('#drop');let dc=0;
  addEventListener('dragenter',e=>{e.preventDefault();dc++;drop.style.display='flex';});
  addEventListener('dragleave',e=>{dc=Math.max(0,dc-1);if(!dc)drop.style.display='none';});
@@ -873,7 +896,10 @@ function init(){
  addEventListener('pointerdown',e=>{if(!e.target.closest('.wpick'))closeWoodPicks();});
  $('#ver').textContent='v'+VERSION;
  addEventListener('drop',async e=>{e.preventDefault();dc=0;drop.style.display='none';const f=e.dataTransfer.files[0];if(f){if(/^image\//.test(f.type))loadPic(f);else loadText(await f.text());}});
- addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+ addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&/^[so]$/i.test(e.key)&&!T3.on){e.preventDefault();$(e.key.toLowerCase()==='s'?'#dlJson':'#file').click();return;}
+  if($('#fileDlg').open)return;
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
   else if(e.key==='Escape'&&document.querySelector('.wpick.open'))closeWoodPicks();
@@ -1001,6 +1027,8 @@ function insetPoly(P,d){ // convex polygon shrunk by d on every side
  const L=P.map((p,i)=>{const q=P[(i+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy),nx=-dy/l*sg,ny=dx/l*sg;return [p[0]+nx*d,p[1]+ny*d,dx,dy];});
  return L.map((a,i)=>{const b=L[(i+n-1)%n],den=b[2]*a[3]-b[3]*a[2];if(Math.abs(den)<1e-9)return [a[0],a[1]];const t=((a[0]-b[0])*a[3]-(a[1]-b[1])*a[2])/den;return [b[0]+b[2]*t,b[1]+b[3]*t];});
 }
+// lengthen a lattice line at both ends, so its square-cut ends sit outside the panel and get clipped flush
+function extLine([x1,y1,x2,y2],e){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L*e,uy=dy/L*e;return [x1-ux,y1-uy,x2+ux,y2+uy];}
 function stripPts([x1,y1,x2,y2],w){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<1e-6)return null;const nx=-dy/L*w/2,ny=dx/L*w/2;return [[x1+nx,y1+ny],[x2+nx,y2+ny],[x2-nx,y2-ny],[x1-nx,y1-ny]];}
 async function open3D(){
  $('#v3').style.display='flex';T3.on=true;$('#v3msg').textContent='';
@@ -1040,7 +1068,7 @@ function build3D(){
   col.set(hex);const j=1+(Math.random()-.5)*.1,n=g.attributes.position.count,c=new Float32Array(n*3);
   for(let i=0;i<n;i++){c[i*3]=col.r*j;c[i*3+1]=col.g*j;c[i*3+2]=col.b*j;}g.setAttribute('color',new THREE.BufferAttribute(c,3));geos.push(g);};
  // lattice
- for(const l of lat){const p=stripPts(l,gw);if(p){const c=clipPoly(p,rect);if(c.length>2)add(c,woodColor(S.grid.wood),DG);}}
+ for(const l of lat){const p=stripPts(extLine(l,gw),gw);if(p){const c=clipPoly(p,rect);if(c.length>2)add(c,woodColor(S.grid.wood),DG);}}
  // infill
  for(const c of cells){const d=S.cells[c.k];if(!d||!d.p||d.p==='none')continue;const w=d.t||S.strip.width,hex=woodColor(d.w||S.strip.wood);
   const inner=insetPoly(cellPts(c),gw/2);

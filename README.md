@@ -19,7 +19,7 @@ A browser-based designer for Japanese kumiko lattice panels (shoji screens, ranm
 - Backlit preview (💡 button or `L`): the panel lit from behind, with lamp brightness, warmth and room-light sliders
 - 3D preview (🧊 button or `3`, three.js): orbit, pan and zoom around the panel with frame, lattice and infill extruded to different depths and washi paper behind, under front light or backlit. A simplified look, without real half-lap joints. Frame, lattice and infill depths are set there (saved with the design and shown in the materials list as width × depth), and the model can be exported as STL (wood only, millimetres) or GLB (with colours and paper)
 - Picture → kumiko: load or drop an image and each cell gets a pattern whose density matches the picture's brightness there, like a halftone mosaic. Includes dithering, brightness/contrast, invert, optional varying strip widths, staining of the darkest cells, a selectable tone palette (showing how much light each pattern lets through), and matching the panel shape to the picture
-- Save and load designs as `.json`; export SVG and PNG; undo/redo; autosave in the browser
+- New, Open and Save icons in the top bar (Ctrl+O, Ctrl+S); the ⋯ icon opens a Save & load dialog to export SVG and PNG or copy/paste JSON; undo/redo; autosave in the browser
 
 ![3D preview](/docs/images/3d.png)
 
